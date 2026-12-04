@@ -1,11 +1,11 @@
 'use client';
 import NotificationBell from '@/components/header/NotificationBell';
-import { X, Home as HomeIcon, LayoutDashboard, ClipboardEdit, ShieldCheck } from 'lucide-react';
-import { PASSWORD_RULES_PLACEHOLDER } from '@/app/api/auth/change-password-action';
+import { X, Home as HomeIcon, LayoutDashboard, ClipboardEdit, ShieldCheck, AlertCircle } from 'lucide-react';
+import { PASSWORD_POLICY } from '@/app/api/auth/change-password-action';
 import PasswordInput from '@/components/ui/password-input';
 import QuestionnairePicker from '@/components/questionnaire/QuestionnairePicker';
 
-import { useState, useEffect , useCallback} from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTheme } from 'next-themes';
 import { useMCUStore, type PageTab, type DashSidebar, type AdminSidebar, type DataEntrySidebar, type HomeSidebar } from '@/lib/store';
@@ -863,10 +863,33 @@ function AdminContent() {
 
 /*   Login Popup (Apple-style) */
 
+/** Syarat password yang belum terpenuhi — ditampilkan sebagai tooltip di bawah kolom. */
+function passwordIssues(password: string): string[] {
+  const issues: string[] = [];
+  if (password.length < PASSWORD_POLICY.minLength) issues.push(`minimal ${PASSWORD_POLICY.minLength} karakter`);
+  if (!/[a-z]/.test(password)) issues.push('huruf kecil');
+  if (!/[A-Z]/.test(password)) issues.push('huruf besar');
+  if (!/\d/.test(password)) issues.push('angka');
+  if (!PASSWORD_POLICY.specialCharRegex.test(password)) issues.push('karakter khusus');
+  return issues;
+}
+
+function PasswordRulesTooltip({ id, password }: { id: string; password: string }) {
+  const issues = password ? passwordIssues(password) : [];
+  if (issues.length === 0) return null;
+  return (
+    <div id={id} role="alert" className="login-password-tip">
+      <AlertCircle size={12} aria-hidden="true" />
+      <span>Password belum memenuhi: {issues.join(', ')}.</span>
+    </div>
+  );
+}
+
 function LoginPopup({ onClose }: { onClose: () => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [passwordTouched, setPasswordTouched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"login"|"register">("login");
   const { popup, popupState, closePopup } = usePopup();
@@ -888,6 +911,44 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const [pulsing, setPulsing] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current?.querySelector<HTMLInputElement>('.login-input')?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+
+      if (event.key !== 'Tab' || !dialogRef.current) return;
+
+      const focusableElements = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => element.getClientRects().length > 0);
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+
+      if (!firstElement || !lastElement) {
+        event.preventDefault();
+        dialogRef.current.focus();
+      } else if (event.shiftKey && (document.activeElement === firstElement || !dialogRef.current.contains(document.activeElement))) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (!event.shiftKey && (document.activeElement === lastElement || !dialogRef.current.contains(document.activeElement))) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [onClose]);
 
   useEffect(() => {
     const query = regNik.trim();
@@ -964,6 +1025,9 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    // Login hanya memberi peringatan aturan password (tooltip), tidak memblokir:
+    // akun lama bisa saja memiliki password yang dibuat sebelum aturan ini berlaku.
+    setPasswordTouched(true);
     setLoading(true);
 
     try {
@@ -1002,7 +1066,7 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
 
   return (
     <motion.div
-      className="login-overlay"
+      className="login-overlay login-popup-overlay"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -1010,7 +1074,12 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
-        className="login-card"
+        className="login-card login-popup-card"
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-dialog-title"
         style={{ position: 'relative' }}
         initial={{ opacity: 0, scale: 0.95, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -1019,8 +1088,9 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
       >
         {/* macOS Window Title Bar */}
         <div className="login-card-header">
-          <div style={{ width: 28 }} />
+          <div style={{ width: 44 }} />
           <span
+            id="login-dialog-title"
             style={{
               fontSize: 13.5,
               fontWeight: 700,
@@ -1038,8 +1108,8 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
             aria-label="Tutup dialog"
             title="Tutup (Esc)"
             style={{
-              width: 28,
-              height: 28,
+              width: 44,
+              height: 44,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1057,43 +1127,45 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="login-card-body">
-          {/* Header Brand */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/BM.png" alt="BG-Health" width={32} height={32} style={{ width: 32, height: 32, objectFit: 'contain' }} />
-            <div>
-              <h2 style={{ fontSize: 13.5, fontWeight: 700, margin: 0, textAlign: 'left', color: 'var(--foreground)' }}>
-                {mode === 'login' ? 'Portal Kesehatan Kerja' : 'Pendaftaran Akun Karyawan'}
-              </h2>
-              <p style={{ fontSize: 11, color: 'var(--muted-foreground)', margin: '1px 0 0', textAlign: 'left' }}>
-                {mode === 'login' ? 'Masukkan NIK Karyawan atau email resmi' : 'Verifikasi data kepegawaian PT Bagong Dekaka Makmur'}
-              </p>
-            </div>
+          <div className="login-brand-mark">
+            <img
+              src="/BM.png"
+              alt="Logo BM"
+              width={56}
+              height={56}
+              className="login-logo-rotating"
+            />
           </div>
 
           {mode === 'login' ? (
           <>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="login-input-group">
-              <label className="login-input-label">NIK Karyawan atau Email</label>
+              <label className="login-input-label" htmlFor="login-username">NIK Karyawan atau Email</label>
               <input
+                id="login-username"
                 type="text"
                 className="login-input"
-                placeholder="Contoh: 12345678 atau email@bagong.id"
+                placeholder="NIK atau Email"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
               />
             </div>
             <div className="login-input-group">
-              <label className="login-input-label">Kata Sandi</label>
+              <label className="login-input-label" htmlFor="login-password">Kata Sandi</label>
               <PasswordInput
+                id="login-password"
                 className="login-input"
-                placeholder={PASSWORD_RULES_PLACEHOLDER}
+                placeholder="Kata sandi"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                onBlur={() => setPasswordTouched(true)}
+                aria-describedby={passwordTouched && password ? 'login-password-tip' : undefined}
+                aria-invalid={passwordTouched && passwordIssues(password).length > 0 ? true : undefined}
                 autoComplete="current-password"
               />
+              {passwordTouched && <PasswordRulesTooltip id="login-password-tip" password={password} />}
             </div>
             {error && (
               <p className="login-error-msg" style={{ marginBottom: 12 }}>{error}</p>
@@ -1116,6 +1188,12 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
           <form onSubmit={async (e) => {
             e.preventDefault();
             setError('');
+            const registerIssues = passwordIssues(regPassword);
+            if (registerIssues.length > 0) {
+              setPasswordTouched(true);
+              setError(`Password belum memenuhi syarat: ${registerIssues.join(', ')}.`);
+              return;
+            }
             setLoading(true);
             try {
               const res = await fetch('/api/notifications', {
@@ -1142,8 +1220,9 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
             }
           }} style={{ display: 'flex', flexDirection: 'column' }}>
             <div className="login-input-group">
-              <label className="login-input-label">Cari NIK KTP, NIK Karyawan, atau Nama *</label>
+              <label className="login-input-label" htmlFor="register-employee-search">Cari NIK KTP, NIK Karyawan, atau Nama *</label>
               <input
+                id="register-employee-search"
                 type="text"
                 className="login-input"
                 placeholder="NIK KTP, NIK Karyawan, atau Nama"
@@ -1236,20 +1315,25 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
               )}
             </div>
             <div className="login-input-group">
-              <label className="login-input-label">Email *</label>
-              <input type="email" className="login-input" placeholder="email@perusahaan.com" value={regEmail} onChange={(e) => setRegEmail(e.target.value)} required />
+              <label className="login-input-label" htmlFor="register-email">Email *</label>
+              <input id="register-email" type="email" className="login-input" placeholder="Email" value={regEmail} onChange={(e) => setRegEmail(e.target.value)} required />
             </div>
             <div className="login-input-group">
-              <label className="login-input-label">Password *</label>
+              <label className="login-input-label" htmlFor="register-password">Password *</label>
               <PasswordInput
+                id="register-password"
                 className="login-input"
-                placeholder={PASSWORD_RULES_PLACEHOLDER}
+                placeholder="Password"
                 value={regPassword}
                 onChange={(e) => setRegPassword(e.target.value)}
+                onBlur={() => setPasswordTouched(true)}
+                aria-describedby={passwordTouched && regPassword ? 'register-password-tip' : undefined}
+                aria-invalid={passwordTouched && passwordIssues(regPassword).length > 0 ? true : undefined}
                 required
                 minLength={8}
                 autoComplete="new-password"
               />
+              {passwordTouched && <PasswordRulesTooltip id="register-password-tip" password={regPassword} />}
             </div>
             {error && <p className="login-error-msg">{error}</p>}
             <button type="submit" className="login-btn" disabled={loading}>
@@ -1269,20 +1353,20 @@ function LoginPopup({ onClose }: { onClose: () => void }) {
               width: '100%',
             }}
           >
-            <nav className="header-nav" style={{ width: '100%', margin: 0, display: 'flex' }}>
+            <nav className="header-nav login-mode-tabs">
               <button
                 type="button"
-                onClick={() => { setMode('login'); setError(''); }}
+                onClick={() => { setMode('login'); setError(''); setPasswordTouched(false); }}
                 className={`header-nav-item${mode === 'login' ? ' active' : ''}`}
-                style={{ flex: 1, minWidth: 0, height: 32 }}
+                aria-pressed={mode === 'login'}
               >
                 <span>Login</span>
               </button>
               <button
                 type="button"
-                onClick={() => { setMode('register'); setError(''); }}
+                onClick={() => { setMode('register'); setError(''); setPasswordTouched(false); }}
                 className={`header-nav-item${mode === 'register' ? ' active' : ''}`}
-                style={{ flex: 1, minWidth: 0, height: 32 }}
+                aria-pressed={mode === 'register'}
               >
                 <span>Pendaftaran Baru</span>
               </button>

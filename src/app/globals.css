@@ -1167,6 +1167,16 @@ select option:active {
 .dark .login-overlay {
   background: rgba(0, 0, 0, 0.65);
 }
+.login-popup-overlay {
+  background: var(--background);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dark .login-popup-overlay {
+  background: var(--background);
+}
 .login-card {
   background: rgba(255, 255, 255, 0.84);
   backdrop-filter: blur(36px) saturate(200%);
@@ -1184,7 +1194,6 @@ select option:active {
   overflow: hidden;
   position: relative;
 }
-/* macOS / iOS Liquid Specular Sheen (Efek Kaca Mengkilap) */
 .login-card::before {
   content: '';
   position: absolute;
@@ -1198,14 +1207,39 @@ select option:active {
   border-top-left-radius: 18px;
   border-top-right-radius: 18px;
 }
-.login-card > * {
-  position: relative;
-  z-index: 2;
-}
 .dark .login-card {
   background: rgba(24, 27, 34, 0.82);
   backdrop-filter: blur(36px) saturate(200%);
   -webkit-backdrop-filter: blur(36px) saturate(200%);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.login-popup-card {
+  background: var(--card);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.75) inset,
+    0 1px 2px 0 rgba(255, 255, 255, 0.9) inset,
+    0 24px 64px rgba(0, 0, 0, 0.18),
+    0 4px 16px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  position: relative;
+}
+.login-overlay.login-popup-overlay {
+  overflow: auto;
+}
+.login-card.login-popup-card {
+  position: relative;
+}
+.login-popup-card > * {
+  position: relative;
+  z-index: 2;
+}
+.dark .login-popup-card {
+  background: var(--card);
   border-color: rgba(255, 255, 255, 0.16);
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.12) inset,
@@ -1232,14 +1266,46 @@ select option:active {
   background: rgba(255, 255, 255, 0.03);
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
+.login-popup-card .login-card-header {
+  height: 50px;
+  min-height: 50px;
+  background: var(--card);
+}
+.dark .login-popup-card .login-card-header {
+  background: var(--card);
+}
 
-/* Static clean BM logo — no AI spinning */
+.login-popup-card .login-mode-tabs {
+  width: 100%;
+  margin: 0;
+  display: flex !important;
+}
+.login-mode-tabs .header-nav-item {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+}
+.login-mode-tabs .header-nav-item.active {
+  background: linear-gradient(180deg, #FF6F1A 0%, #FF4D00 100%);
+  box-shadow: 0 1px 4px rgba(255, 77, 0, 0.35);
+}
+
+.login-brand-mark {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 18px;
+}
+
 .login-logo-rotating {
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
-  margin: 0 auto 0;
-  display: block;
+  animation: login-logo-turn 3.6s ease-in-out 1 both;
+}
+
+@keyframes login-logo-turn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* Password reveal toggle button */
@@ -1266,6 +1332,10 @@ select option:active {
 .login-card-body {
   padding: 20px 24px 24px;
 }
+.login-popup-card .login-card-body {
+  min-height: 0;
+  overflow-y: auto;
+}
 .login-card h2 {
   font-size: 18px;
   font-weight: 700;
@@ -1284,6 +1354,7 @@ select option:active {
 }
 .login-input-group {
   margin-bottom: 14px;
+  position: relative;
 }
 .login-input-label {
   display: block;
@@ -1310,17 +1381,21 @@ select option:active {
   border-color: rgba(255, 255, 255, 0.12);
 }
 .login-input:focus {
-  border-color: #ff5e00;
-  box-shadow: 0 0 0 3px rgba(255, 94, 0, 0.15);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(255, 77, 0, 0.15);
+}
+.login-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .dark .login-input:focus {
-  border-color: #ff5e00;
-  box-shadow: 0 0 0 3px rgba(255, 94, 0, 0.25);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(255, 77, 0, 0.25);
 }
 .login-input::placeholder {
   color: var(--muted-foreground);
   font-size: 12.5px;
-  opacity: 0.75;
+  opacity: 1;
 }
 .login-btn {
   width: 100%;
@@ -1336,6 +1411,14 @@ select option:active {
   letter-spacing: -0.01em;
   margin-top: 4px;
   box-shadow: 0 2px 8px rgba(255, 77, 0, 0.25);
+}
+.login-popup-card .login-btn {
+  background: linear-gradient(180deg, #FF6F1A 0%, #FF4D00 100%);
+  box-shadow: 0 2px 8px rgba(255, 77, 0, 0.25);
+}
+.login-popup-card button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .login-btn:hover:not(:disabled) {
   filter: brightness(1.06);
@@ -1406,6 +1489,43 @@ select option:active {
   background: rgba(255,59,48,0.08);
   text-align: center;
   font-weight: 500;
+}
+.login-popup-card .login-error-msg {
+  color: #b42318;
+}
+.dark .login-popup-card .login-error-msg {
+  color: #ff8077;
+}
+
+/* Tooltip aturan password — muncul hanya saat password belum memenuhi syarat.
+   Diletakkan dalam alur (bukan absolute) supaya tidak terpotong oleh area scroll
+   kartu login dan tidak menutupi tombol submit. */
+.login-password-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 7px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #b42318;
+}
+.login-password-tip svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.dark .login-password-tip {
+  color: #ff8077;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 .login-footer-text {
   font-size: 12px;
