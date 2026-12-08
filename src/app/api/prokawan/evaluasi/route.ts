@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
           zonaDiterapkan: true,
           historiTercatat: false,
           peringatan: `Zona sudah diperbarui, TETAPI histori gagal dicatat: ${historiError.message}. `
-            + 'Jalankan migration 20261028_prokawan_nilai_kontrol.sql.',
+            + 'Hubungi administrator untuk memastikan data histori zona tersedia.',
           pesan: `Zona diperbarui menjadi ${hasil.evaluasi.zonaBaru} (histori GAGAL dicatat)`,
         }, { status: 207 });
       }
@@ -224,7 +224,7 @@ export async function GET(req: NextRequest) {
     historiZona: historiZona ?? [],
     historiZonaTersedia: !historiError,
     ...(historiError ? {
-      catatanHistori: 'Tabel zona_histori belum ada — jalankan migration 20261028_prokawan_nilai_kontrol.sql',
+      catatanHistori: 'Data histori zona belum tersedia. Hubungi administrator.',
     } : {}),
   });
 }

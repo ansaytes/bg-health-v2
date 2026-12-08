@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Administrator > Higiene Industri > Riwayat Pengukuran Pencahayaan
 // Rekapitulasi hasil pengukuran pencahayaan (Lux) per ruangan.
@@ -56,7 +56,7 @@ export default function InspeksiPencahayaanTable() {
   const tidakMemenuhi = data.filter((d) => d.penilaian?.statusLux === 'tidak-memenuhi').length;
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         <div style={{ marginBottom: 8 }}>
           <h1 className="admin-form-title">Rekapitulasi Pengukuran Pencahayaan Ruangan</h1>
@@ -108,11 +108,11 @@ export default function InspeksiPencahayaanTable() {
                     <tr key={r.id}>
                       <td style={{ ...tdStyle, fontWeight: 700 }}>{r.namaRuang}</td>
                       <td style={tdStyle}>{NAB_LUX[r.peruntukan]?.label || r.peruntukan}</td>
-                      <td style={tdStyle}>{r.luasM2 ? `${r.luasM2} m²` : '-'} / {r.jumlahPekerja ? `${r.jumlahPekerja} org` : '-'}</td>
+                      <td style={tdStyle}>{r.luasM2 ? `${r.luasM2} mÂ²` : '-'} / {r.jumlahPekerja ? `${r.jumlahPekerja} org` : '-'}</td>
                       <td style={{ ...tdStyle, fontWeight: 700 }}>{p?.luxMin != null ? `${p.luxMin} Lux` : '-'}</td>
                       <td style={tdStyle}>{p?.nabLux != null ? `${p.nabLux} Lux` : '-'}</td>
                       <td style={{ ...tdStyle, fontWeight: 700, color: warna }}>
-                        {status === 'memenuhi' ? '✓ Memenuhi' : status === 'tidak-memenuhi' ? '✗ Di Bawah NAB' : 'Belum Diukur'}
+                        {status === 'memenuhi' ? 'âœ“ Memenuhi' : status === 'tidak-memenuhi' ? 'âœ— Di Bawah NAB' : 'Belum Diukur'}
                       </td>
                       <td style={tdStyle}>
                         {r.pengukuranTerakhir?.tanggal ? fmtDate(String(r.pengukuranTerakhir.tanggal)) : '-'}

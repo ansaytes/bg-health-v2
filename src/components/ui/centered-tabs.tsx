@@ -31,7 +31,7 @@ export default function CenteredTabs<K extends string>({
       aria-label={ariaLabel}
       className="centered-tabs"
       style={{
-        ...(compact ? { padding: '4px 12px' } : null),
+        ...(compact ? { padding: '6px 16px' } : null),
         ...(align === 'left' ? { justifyContent: 'flex-start' } : null),
       }}
     >
@@ -46,7 +46,7 @@ export default function CenteredTabs<K extends string>({
               aria-selected={isActive}
               onClick={() => onChange(t.key)}
               className={`centered-tab${isActive ? ' is-active' : ''}`}
-              style={compact ? { height: 28, padding: '0 12px', fontSize: 11, minWidth: 110 } : undefined}
+              style={compact ? { height: 28, padding: '0 12px', fontSize: 11 } : undefined}
             >
               {t.label}
               {typeof t.count === 'number' && (

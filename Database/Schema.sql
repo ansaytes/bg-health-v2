@@ -1421,3 +1421,665 @@ CREATE INDEX IF NOT EXISTS idx_surat_pengantar_nik_hash ON public.surat_penganta
 CREATE INDEX IF NOT EXISTS idx_surat_pengantar_ktp_hash ON public.surat_pengantar_mcu(nik_ktp_hash);
 CREATE INDEX IF NOT EXISTS idx_surat_pengantar_tahun_urut
     ON public.surat_pengantar_mcu(tahun_surat, nomor_urut DESC);
+
+
+-- Fit-to-Work (FTW) Pre-Shift & Kesiapan Kerja
+CREATE TABLE IF NOT EXISTS public.fit_to_work (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nik_karyawan_hash TEXT NOT NULL,
+    national_id_hash TEXT,
+    nik_enc TEXT,
+    nama_enc TEXT,
+    site TEXT,
+    department TEXT,
+    jabatan TEXT,
+    tgl_ftw DATE NOT NULL,
+    shift TEXT NOT NULL DEFAULT 'Pagi' CHECK (shift IN ('Pagi', 'Malam')),
+    pekerjaan_risiko TEXT NOT NULL DEFAULT 'Umum',
+    tidur_24j NUMERIC(4,1) NOT NULL CHECK (tidur_24j BETWEEN 0 AND 24),
+    kss_skor SMALLINT NOT NULL CHECK (kss_skor BETWEEN 1 AND 9),
+    obat_kantuk BOOLEAN NOT NULL DEFAULT FALSE,
+    alkohol BOOLEAN NOT NULL DEFAULT FALSE,
+    keluhan_fisik BOOLEAN NOT NULL DEFAULT FALSE,
+    keluhan_detail TEXT,
+    pvt_mean_ms INTEGER,
+    pvt_lapses SMALLINT,
+    pvt_false_starts SMALLINT,
+    pvt_trials SMALLINT,
+    td_sistol SMALLINT,
+    td_diastol SMALLINT,
+    nadi SMALLINT,
+    suhu_c NUMERIC(4,1),
+    status_ftw TEXT NOT NULL CHECK (status_ftw IN ('FIT', 'FIT_MONITORING', 'UNFIT')),
+    alasan_status TEXT[] NOT NULL DEFAULT '{}',
+    rekomendasi TEXT,
+    diisi_oleh TEXT,
+    catatan TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    UNIQUE(nik_karyawan_hash, tgl_ftw, shift)
+);
+
+CREATE INDEX IF NOT EXISTS idx_fit_to_work_tgl ON public.fit_to_work(tgl_ftw DESC);
+CREATE INDEX IF NOT EXISTS idx_fit_to_work_site ON public.fit_to_work(site);
+CREATE INDEX IF NOT EXISTS idx_fit_to_work_status ON public.fit_to_work(status_ftw);
+
+
+-- Register Legalitas & Kompetensi Personel Kesehatan / Higiene Industri (SMKP)
+CREATE TABLE IF NOT EXISTS public.personel_legalitas (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nama TEXT NOT NULL,
+    peran TEXT NOT NULL,
+    site TEXT NOT NULL,
+    jenis_sertifikat TEXT NOT NULL,
+    nomor_dokumen TEXT NOT NULL,
+    penerbit TEXT,
+    tanggal_terbit DATE,
+    tanggal_berlaku DATE NOT NULL,
+    catatan TEXT,
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_personel_legalitas_site ON public.personel_legalitas(site);
+CREATE INDEX IF NOT EXISTS idx_personel_legalitas_berlaku ON public.personel_legalitas(tanggal_berlaku);
+
+
+-- MEDEVAC: Daftar RS Rujukan MoU & Log Drill/Evakuasi Medis (Kepdirjen Minerba 185 & SMKP)
+CREATE TABLE IF NOT EXISTS public.medevac_rujukan_rs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    site TEXT NOT NULL,
+    nama_rs TEXT NOT NULL,
+    tingkat_faskes TEXT NOT NULL DEFAULT 'RS Tipe C / IGD 24 Jam',
+    jarak_km NUMERIC(6,1),
+    estimasi_menit INTEGER,
+    kontak_darurat TEXT,
+    mou_berlaku_sd DATE NOT NULL,
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.medevac_log (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    site TEXT NOT NULL,
+    tanggal DATE NOT NULL,
+    jenis TEXT NOT NULL CHECK (jenis IN ('DRILL', 'NYATA')),
+    lokasi_jemput TEXT NOT NULL,
+    rs_tujuan TEXT NOT NULL,
+    armada_ambulans TEXT,
+    target_menit INTEGER NOT NULL DEFAULT 15,
+    aktual_menit INTEGER NOT NULL,
+    kunjungan_id UUID,
+    kendala TEXT,
+    tindak_lanjut TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_medevac_rujukan_site ON public.medevac_rujukan_rs(site);
+CREATE INDEX IF NOT EXISTS idx_medevac_log_site_tgl ON public.medevac_log(site, tanggal DESC);
+
+
+-- Penanda apakah rujukan RS pada kunjungan berobat bersifat evakuasi darurat (MEDEVAC)
+ALTER TABLE public.kunjungan_berobat
+    ADD COLUMN IF NOT EXISTS is_medevac BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- === Digabungkan dari Migration_2026_12_Audit_Closure.sql ===
+-- =============================================================================
+-- 1. REKONSILIASI KOLOM: objek yang SUDAH dipakai kode tetapi belum ada di
+--    Schema.sql. Tanpa ini, form berjalan tetapi penyimpanan gagal senyap.
+-- =============================================================================
+
+-- 1.1 sanitasi_inspeksi: kolom `temuan` (detail item gagal) + SKU per sesi.
+ALTER TABLE IF EXISTS public.sanitasi_inspeksi
+    ADD COLUMN IF NOT EXISTS temuan JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS jumlah_pekerja_pria INTEGER,
+    ADD COLUMN IF NOT EXISTS jumlah_pekerja_wanita INTEGER,
+    ADD COLUMN IF NOT EXISTS jumlah_pekerja_satu_waktu INTEGER,
+    ADD COLUMN IF NOT EXISTS kategori_site TEXT,
+    ADD COLUMN IF NOT EXISTS revisi_ke INTEGER NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS revisi_dari UUID,
+    ADD COLUMN IF NOT EXISTS nilai_versi_lama JSONB,
+    ADD COLUMN IF NOT EXISTS ringkasan_versi_lama JSONB;
+
+-- COMMENT hanya dijalankan bila kolomnya benar-benar ada, agar skrip tetap
+-- aman bila tabel berasal dari skema versi lama.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'sanitasi_inspeksi' AND column_name = 'temuan'
+    ) THEN
+        COMMENT ON COLUMN public.sanitasi_inspeksi.temuan IS
+            'Daftar item tidak_sesuai: [{key,label,kategori,status,keterangan,sumber}]. Bukti audit per pasal.';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'sanitasi_inspeksi' AND column_name = 'kategori_site'
+    ) THEN
+        COMMENT ON COLUMN public.sanitasi_inspeksi.kategori_site IS
+            'kantor | operasional â€” menentukan acuan rasio toilet (Permenkes 48/2016 vs Permenaker 5/2018).';
+    END IF;
+END $$;
+
+-- 1.2 gizi_inspeksi_jasaboga: kolom `jawaban` (checklist per item).
+ALTER TABLE IF EXISTS public.gizi_inspeksi_jasaboga
+    ADD COLUMN IF NOT EXISTS jawaban JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS temuan JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS jumlah_porsi_aktual INTEGER,
+    ADD COLUMN IF NOT EXISTS konsumsi_aktual_kkal NUMERIC(8,1),
+    ADD COLUMN IF NOT EXISTS catatan_konsumsi TEXT;
+
+-- 1.3 lingkungan_ruang: ID komposit (site, nama_ruang) wajib ada untuk upsert.
+-- Dibuat lewat DO agar tidak gagal bila tabel/kolom berasal dari skema versi lain.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='lingkungan_ruang' AND column_name='site')
+       AND EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='lingkungan_ruang' AND column_name='nama_ruang') THEN
+        CREATE UNIQUE INDEX IF NOT EXISTS lingkungan_ruang_site_nama_unik
+            ON public.lingkungan_ruang (site, nama_ruang);
+    END IF;
+END $$;
+
+-- 1.4 lingkungan_ukur: kunci upsert (ruang_id, tanggal) + parameter baru (S-11).
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='lingkungan_ukur' AND column_name='ruang_id')
+       AND EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema='public' AND table_name='lingkungan_ukur' AND column_name='tanggal') THEN
+        CREATE UNIQUE INDEX IF NOT EXISTS lingkungan_ukur_ruang_tanggal_unik
+            ON public.lingkungan_ukur (ruang_id, tanggal);
+    END IF;
+END $$;
+
+ALTER TABLE IF EXISTS public.lingkungan_ukur
+    ADD COLUMN IF NOT EXISTS ventilasi_buatan BOOLEAN,
+    ADD COLUMN IF NOT EXISTS tanggal_bersih_ventilasi DATE,
+    ADD COLUMN IF NOT EXISTS alat_luxmeter TEXT,
+    ADD COLUMN IF NOT EXISTS oksigen_rata NUMERIC(5,1),
+    ADD COLUMN IF NOT EXISTS cahaya_darurat_lux NUMERIC(8,2),
+    ADD COLUMN IF NOT EXISTS cahaya_darurat_persen NUMERIC(6,2),
+    ADD COLUMN IF NOT EXISTS cahaya_darurat_status TEXT
+        CHECK (cahaya_darurat_status IS NULL OR cahaya_darurat_status IN ('memenuhi','tidak-memenuhi','tidak-dinilai'));
+
+-- 1.5 lingkungan_titik: nama kolom dipakai API (`lux`, dst) berbeda dari
+--     skema lama (`lux_hasil`). Tambahkan kolom API agar penyimpanan berhasil;
+--     data lama tidak disentuh.
+ALTER TABLE IF EXISTS public.lingkungan_titik
+    ADD COLUMN IF NOT EXISTS lux NUMERIC(8,2),
+    ADD COLUMN IF NOT EXISTS suhu_c NUMERIC(5,1),
+    ADD COLUMN IF NOT EXISTS kelembapan_pct NUMERIC(5,1),
+    ADD COLUMN IF NOT EXISTS oksigen_pct NUMERIC(5,1),
+    ADD COLUMN IF NOT EXISTS pm10_mg_m3 NUMERIC(8,4),
+    ADD COLUMN IF NOT EXISTS asbes_serat_ml NUMERIC(8,4);
+
+-- 1.6 hc_exposure_class: kode aplikasi menulis per-NIK (bukan per jabatan).
+--     Skema lama UNIQUE(site, job_position) akan menolak baris kedua, sehingga
+--     klasifikasi A/B/C per karyawan hilang. Kolom baru + indeks versi.
+ALTER TABLE IF EXISTS public.hc_exposure_class
+    ADD COLUMN IF NOT EXISTS nik_hash TEXT,
+    ADD COLUMN IF NOT EXISTS national_id_hash TEXT,
+    ADD COLUMN IF NOT EXISTS nik_enc TEXT,
+    ADD COLUMN IF NOT EXISTS nama_enc TEXT,
+    ADD COLUMN IF NOT EXISTS departemen TEXT,
+    ADD COLUMN IF NOT EXISTS jabatan TEXT,
+    ADD COLUMN IF NOT EXISTS kategori TEXT,
+    ADD COLUMN IF NOT EXISTS jam_per_hari_zona NUMERIC(4,1),
+    ADD COLUMN IF NOT EXISTS tanggal_penetapan DATE NOT NULL DEFAULT CURRENT_DATE,
+    ADD COLUMN IF NOT EXISTS catatan TEXT,
+    ADD COLUMN IF NOT EXISTS created_by TEXT;
+
+-- Kolom `kelas_paparan` & `frekuensi_audiometri` NOT NULL pada skema lama
+-- membuat insert aplikasi gagal. Longgarkan nullability (tidak menghapus isi).
+--
+-- PENTING: `ALTER TABLE IF EXISTS` hanya menjaga keberadaan TABEL, bukan
+-- kolom. `ALTER COLUMN job_position DROP NOT NULL` gagal 42703 bila database
+-- Anda memakai skema versi lama yang tidak punya kolom itu, dan karena seluruh
+-- file berjalan dalam satu transaksi, seluruh migrasi ikut dibatalkan.
+-- Karena itu pengecekan kolom dilakukan eksplisit lewat information_schema.
+DO $$
+DECLARE
+    kolom TEXT;
+BEGIN
+    FOREACH kolom IN ARRAY ARRAY['site', 'job_position', 'kelas_paparan', 'frekuensi_audiometri']
+    LOOP
+        IF EXISTS (
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'hc_exposure_class'
+              AND column_name = kolom
+        ) THEN
+            EXECUTE format('ALTER TABLE public.hc_exposure_class ALTER COLUMN %I DROP NOT NULL', kolom);
+        END IF;
+    END LOOP;
+END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS hc_exposure_nik_tanggal_unik
+    ON public.hc_exposure_class (nik_hash, tanggal_penetapan)
+    WHERE nik_hash IS NOT NULL;
+
+-- Indeks site (site, tanggal_penetapan DESC) hanya dibuat bila kedua kolomnya
+-- ada. Indeks unik di atas aman karena kolom `nik_hash` dan `tanggal_penetapan`
+-- baru saja ditambahkan pada blok 1.6.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'hc_exposure_class' AND column_name = 'site'
+    ) AND EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'hc_exposure_class' AND column_name = 'tanggal_penetapan'
+    ) THEN
+        CREATE INDEX IF NOT EXISTS hc_exposure_site_index
+            ON public.hc_exposure_class (site, tanggal_penetapan DESC);
+    END IF;
+END $$;
+
+-- 1.7 hc_baseline: snapshot jabatan/area saat baseline (T-13).
+ALTER TABLE IF EXISTS public.hc_baseline
+    ADD COLUMN IF NOT EXISTS jabatan TEXT,
+    ADD COLUMN IF NOT EXISTS area_id UUID,
+    ADD COLUMN IF NOT EXISTS masa_kerja_bulan INTEGER;
+
+-- 1.8 health_indicators: kolom numerator/denominator mentah (T-15 / S-12)
+--     agar auditor dapat melakukan re-performance tanpa menghapus rasio lama.
+ALTER TABLE IF EXISTS public.health_indicators
+    ADD COLUMN IF NOT EXISTS raw JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS sumber_data TEXT,
+    ADD COLUMN IF NOT EXISTS dihitung_pada TIMESTAMPTZ;
+
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'health_indicators' AND column_name = 'raw'
+    ) THEN
+        COMMENT ON COLUMN public.health_indicators.raw IS
+            'Numerator/denominator & catatan perhitungan: {rkk:{num,den,formula}, ...}. Bukti re-performance audit.';
+    END IF;
+END $$;
+
+-- 1.9 surat_pengantar_mcu: jejak dasar paket (HRA / manual).
+ALTER TABLE IF EXISTS public.surat_pengantar_mcu
+    ADD COLUMN IF NOT EXISTS paket_sumber TEXT
+        CHECK (paket_sumber IS NULL OR paket_sumber IN ('HRA','MANUAL','DEFAULT')),
+    ADD COLUMN IF NOT EXISTS hra_risiko_tertinggi INTEGER,
+    ADD COLUMN IF NOT EXISTS hra_hazard JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+-- 1.10 inspeksi_jadwal: jenis gizi_kerja (S-03).
+ALTER TABLE IF EXISTS public.inspeksi_jadwal
+    ADD COLUMN IF NOT EXISTS keterangan TEXT;
+
+-- =============================================================================
+-- 2. HIGIENE INDUSTRI â€” ISBB/WBGT, GETARAN, BAHAN KIMIA (S-08)
+--    WAJIB di modul Higiene Industri (faktor lingkungan kerja fisika/kimia),
+--    bukan di SPIP/sarana.
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.higiene_ukur (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    site TEXT NOT NULL,
+    area TEXT NOT NULL,
+    jenis TEXT NOT NULL CHECK (jenis IN ('ISBB','GETARAN','KIMIA')),
+    tanggal DATE NOT NULL,
+    pengukur TEXT,
+    shift TEXT,
+    alat TEXT,
+    nomor_kalibrasi TEXT,
+    tanggal_kalibrasi DATE,
+    status_verifikasi TEXT NOT NULL DEFAULT 'FINAL'
+        CHECK (status_verifikasi IN ('DRAFT','FINAL')),
+    catatan TEXT,
+    created_by TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (site, area, jenis, tanggal)
+);
+
+CREATE INDEX IF NOT EXISTS higiene_ukur_site_jenis
+    ON public.higiene_ukur (site, jenis, tanggal DESC);
+
+CREATE TABLE IF NOT EXISTS public.higiene_ukur_titik (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ukur_id UUID NOT NULL REFERENCES public.higiene_ukur(id) ON DELETE CASCADE,
+    kode_titik TEXT NOT NULL,
+    deskripsi TEXT,
+    -- ISBB (WBGT) â€” Permenaker 5/2018 Lampiran (tekanan panas)
+    isbb_c NUMERIC(5,1),
+    isbb_komponen JSONB NOT NULL DEFAULT '{}'::jsonb,   -- {tdb,tgb,tgbb}
+    beban_kerja TEXT CHECK (beban_kerja IS NULL OR beban_kerja IN ('ringan','sedang','berat','sangat_berat')),
+    -- GETARAN â€” nilai dominan (m/sÂ² RMS) & aksesori
+    getaran_ms2 NUMERIC(6,2),
+    getaran_konteks TEXT CHECK (getaran_konteks IS NULL OR getaran_konteks IN ('tangan','seluruh_tubuh')),
+    getaran_komponen JSONB NOT NULL DEFAULT '{}'::jsonb, -- {x,y,z,tersangka_dominan}
+    durasi_paparan_menit INTEGER,
+    -- BAHAN KIMIA (satu parameter per baris)
+    parameter TEXT,
+    nilai NUMERIC(12,5),
+    satuan TEXT,
+    durasi_menit INTEGER,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS higiene_ukur_titik_ukur
+    ON public.higiene_ukur_titik (ukur_id);
+
+CREATE TABLE IF NOT EXISTS public.higiene_nab_master (
+    id TEXT PRIMARY KEY,
+    jenis TEXT NOT NULL CHECK (jenis IN ('ISBB','GETARAN','KIMIA')),
+    parameter TEXT NOT NULL,
+    label TEXT NOT NULL,
+    min NUMERIC(12,5),
+    max NUMERIC(12,5),
+    satuan TEXT NOT NULL,
+    sumber TEXT NOT NULL,
+    catatan TEXT,
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Seed NAB â€” TIDAK menimpa data yang sudah ada (ON CONFLICT DO NOTHING).
+INSERT INTO public.higiene_nab_master (id, jenis, parameter, label, min, max, satuan, sumber, catatan, urutan) VALUES
+  ('isbb_ringan',        'ISBB',   'isbb', 'ISBB â€” beban ringan',         NULL, 30.0, 'Â°C', 'Permenaker 5/2018 Lampiran (tekanan panas)', 'Aktivitas ringan < 200 kkal/jam', 1),
+  ('isbb_sedang',        'ISBB',   'isbb', 'ISBB â€” beban sedang',         NULL, 27.0, 'Â°C', 'Permenaker 5/2018 Lampiran (tekanan panas)', 'Aktivitas sedang Â± 200â€“350 kkal/jam', 2),
+  ('isbb_berat',         'ISBB',   'isbb', 'ISBB â€” beban berat',          NULL, 26.0, 'Â°C', 'Permenaker 5/2018 Lampiran (tekanan panas)', 'Aktivitas berat Â± 350â€“500 kkal/jam', 3),
+  ('isbb_sangat_berat',  'ISBB',   'isbb', 'ISBB â€” beban sangat berat',   NULL, 25.0, 'Â°C', 'Permenaker 5/2018 Lampiran (tekanan panas)', 'Aktivitas sangat berat > 500 kkal/jam', 4),
+  ('getaran_tangan',     'GETARAN', 'getaran', 'Getaran tangan-lengan (HAV)', NULL, 5.0, 'm/sÂ²', 'Permenaker 5/2018 Lampiran I', 'NAB akselerasi RMS 4 jam/hari', 10),
+  ('getaran_tubuh',      'GETARAN', 'getaran', 'Getaran seluruh tubuh (WBV)', NULL, 0.5, 'm/sÂ²', 'Permenaker 5/2018 Lampiran I', 'NAB akselerasi RMS 8 jam/hari', 11),
+  ('kimia_co',      'KIMIA', 'CO',     'Karbon monoksida',        NULL, 25,   'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', NULL, 20),
+  ('kimia_co2',     'KIMIA', 'CO2',    'Karbon dioksida',         NULL, 9000, 'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', 'TWA', 21),
+  ('kimia_h2s',     'KIMIA', 'H2S',    'Hidrogen sulfida',        NULL, 14,   'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', NULL, 22),
+  ('kimia_so2',     'KIMIA', 'SO2',    'Sulfur dioksida',         NULL, 5,    'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', 'TWA', 23),
+  ('kimia_no2',     'KIMIA', 'NO2',    'Nitrogen dioksida',       NULL, 3.8,  'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', 'TWA', 24),
+  ('kimia_nh3',     'KIMIA', 'NH3',    'Amonia',                  NULL, 17,   'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', 'TWA', 25),
+  ('kimia_silika',  'KIMIA', 'SILIKA', 'Silika kristalin',        NULL, 0.1,  'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', 'Respirabel, karsinogen IARC Grup 1', 26),
+  ('kimia_asbes',   'KIMIA', 'ASBES',  'Serat asbes',             NULL, 0.1,  'serat/ml', 'Permenkes 48/2016 Tabel 1', 'Karsinogen IARC Grup 1', 27),
+  ('kimia_pb',      'KIMIA', 'PB',     'Timbal (Pb)',             NULL, 0.05, 'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', NULL, 28),
+  ('kimia_benzena', 'KIMIA', 'BENZENA','Benzena',                 NULL, 0.5,  'ppm',   'Permenaker 5/2018 Lampiran II', 'Karsinogen IARC Grup 1', 29),
+  ('kimia_toluena', 'KIMIA', 'TOLUENA','Toluena',                 NULL, 50,   'ppm',   'Permenaker 5/2018 Lampiran II', NULL, 30),
+  ('kimia_xylene',  'KIMIA', 'XILENA', 'Xilena',                  NULL, 100,  'ppm',   'Permenaker 5/2018 Lampiran II', NULL, 31),
+  ('kimia_formalin','KIMIA', 'FORMALIN','Formaldehida',           NULL, 0.37, 'ppm',   'Permenaker 5/2018 Lampiran II', 'Karsinogen IARC Grup 1', 32),
+  ('kimia_diesel',  'KIMIA', 'EMISI_DIESEL', 'Emisi gas buang diesel', NULL, 0.1, 'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', 'Elemental carbon; karsinogen IARC Grup 1', 33),
+  ('kimia_oil_mist','KIMIA', 'OIL_MIST','Kabut minyak pelumas',   NULL, 5,    'mg/mÂ³', 'Permenaker 5/2018 Lampiran II', NULL, 34)
+ON CONFLICT (id) DO NOTHING;
+
+-- =============================================================================
+-- 4. EFEKTIVITAS PENGENDALIAN â€” ISO 45001 9.1.2 (S-14 / T-18)
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.pengendalian_evaluasi (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sumber TEXT NOT NULL CHECK (sumber IN (
+        'HIGIENE_ISBB','HIGIENE_GETARAN','HIGIENE_KIMIA','PENCAHAYAAN',
+        'SANITASI','ERGONOMI','HEARING','PICA','LAINNYA'
+    )),
+    jenis_referensi TEXT,
+    referensi_id TEXT,
+    pica_id UUID,
+    site TEXT,
+    parameter TEXT NOT NULL,
+    satuan TEXT,
+    nilai_awal NUMERIC(12,5),
+    nilai_akhir NUMERIC(12,5),
+    ambang NUMERIC(12,5),
+    arah_perbaikan TEXT CHECK (arah_perbaikan IS NULL OR arah_perbaikan IN ('turun','naik')),
+    tanggal_awal DATE,
+    tanggal_akhir DATE,
+    status_efektif TEXT NOT NULL DEFAULT 'belum_dinilai'
+        CHECK (status_efektif IN ('efektif','tidak_efektif','belum_dinilai')),
+    keterangan TEXT,
+    evaluator TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS pengendalian_evaluasi_site
+    ON public.pengendalian_evaluasi (site, sumber, created_at DESC);
+
+-- 6. AUDIT TRAIL INSPEKSI SANITASI â€” revisi tanpa kehilangan data lama (S-17)
+-- =============================================================================
+
+CREATE TABLE IF NOT EXISTS public.sanitasi_inspeksi_audit (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    inspeksi_id UUID NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('UPDATE','REVISI')),
+    actor TEXT,
+    nilai_lama JSONB,
+    ringkasan_lama JSONB,
+    temuan_lama JSONB,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS sanitasi_inspeksi_audit_time
+    ON public.sanitasi_inspeksi_audit (inspeksi_id, occurred_at DESC);
+
+
+-- =============================================================================
+-- 7. MODUL SURAT PENGANTAR MCU, FOLLOW UP & MASTER MoU VENDOR (ZERO HARDCODE)
+-- =============================================================================
+
+-- 7.1 Kamus Tunggal Parameter Pemeriksaan MCU
+CREATE TABLE IF NOT EXISTS public.master_parameter_mcu (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    kode TEXT UNIQUE,
+    kategori_utama TEXT NOT NULL,
+    sub_kategori TEXT,
+    nama_parameter TEXT NOT NULL,
+    is_write_in BOOLEAN NOT NULL DEFAULT FALSE,
+    write_in_template TEXT,
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_master_param_mcu_nama
+    ON public.master_parameter_mcu (kategori_utama, COALESCE(sub_kategori, ''), LOWER(nama_parameter));
+CREATE INDEX IF NOT EXISTS idx_master_param_mcu_aktif
+    ON public.master_parameter_mcu (aktif, kategori_utama, urutan);
+
+-- 7.2 Master Kategori MCU & Aturan Pengajuan
+CREATE TABLE IF NOT EXISTS public.master_kategori_mcu (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    kode TEXT NOT NULL UNIQUE,
+    nama_label TEXT NOT NULL,
+    short_label TEXT NOT NULL,
+    target_status_karyawan TEXT NOT NULL DEFAULT 'SEMUA'
+        CHECK (target_status_karyawan IN ('AKTIF', 'NON_AKTIF_CALON', 'SEMUA')),
+    butuh_dokter_rujukan BOOLEAN NOT NULL DEFAULT FALSE,
+    izinkan_manual_checklist BOOLEAN NOT NULL DEFAULT TRUE,
+    izinkan_batch BOOLEAN NOT NULL DEFAULT TRUE,
+    gunakan_hra BOOLEAN NOT NULL DEFAULT FALSE,
+    batas_duplikat_hari INTEGER NOT NULL DEFAULT 0,
+    required_parameter_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    default_paket_teks JSONB NOT NULL DEFAULT '[]'::jsonb,
+    template_paragraf TEXT,
+    warna_badge TEXT NOT NULL DEFAULT '#0284c7',
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 7.3 Master Matrix Kebutuhan MCU Khusus (per Kategori / Site / Client / Jabatan)
+CREATE TABLE IF NOT EXISTS public.master_matrix_mcu (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nama_matrix TEXT NOT NULL,
+    kategori_kode TEXT NOT NULL REFERENCES public.master_kategori_mcu(kode) ON DELETE CASCADE ON UPDATE CASCADE,
+    site TEXT,
+    client TEXT,
+    jabatan TEXT,
+    required_parameter_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    catatan TEXT,
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_master_matrix_mcu_lookup
+    ON public.master_matrix_mcu (kategori_kode, aktif, site, client);
+
+-- 7.4 Master Vendor / Faskes Rekanan MoU MCU
+CREATE TABLE IF NOT EXISTS public.master_faskes_mcu (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nama TEXT NOT NULL UNIQUE,
+    alamat TEXT,
+    kota TEXT,
+    kontak_pic TEXT,
+    telepon TEXT,
+    mou_nomor TEXT,
+    mou_berlaku_sd DATE,
+    pakai_template_paket_untuk_followup BOOLEAN NOT NULL DEFAULT FALSE,
+    catatan TEXT,
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 7.5 Paket MoU per Vendor MCU
+CREATE TABLE IF NOT EXISTS public.vendor_paket_mcu (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    faskes_id UUID NOT NULL REFERENCES public.master_faskes_mcu(id) ON DELETE CASCADE,
+    nama_paket TEXT NOT NULL,
+    kode_paket TEXT,
+    deskripsi TEXT,
+    parameter_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    harga_estimasi NUMERIC(14,2),
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_vendor_paket_mcu_nama UNIQUE (faskes_id, nama_paket)
+);
+
+CREATE INDEX IF NOT EXISTS idx_vendor_paket_faskes
+    ON public.vendor_paket_mcu (faskes_id, aktif, urutan);
+
+-- 7.6 Master Dokter / Tenaga Rujukan Follow Up
+CREATE TABLE IF NOT EXISTS public.master_dokter_rujukan (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nama_gelar TEXT NOT NULL UNIQUE,
+    spesialisasi TEXT,
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    urutan INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 7.7 Header Batch Surat Pengantar MCU (Gabungan Site + Vendor + Tanggal MCU)
+CREATE TABLE IF NOT EXISTS public.surat_pengantar_batch (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    no_surat TEXT UNIQUE,
+    nomor_urut INTEGER,
+    tahun_surat INTEGER NOT NULL DEFAULT EXTRACT(YEAR FROM NOW()),
+    site TEXT NOT NULL,
+    faskes_id UUID REFERENCES public.master_faskes_mcu(id) ON DELETE SET NULL,
+    faskes_tujuan TEXT NOT NULL,
+    alamat_faskes TEXT,
+    tanggal_rencana DATE NOT NULL,
+    mode_pemeriksaan TEXT NOT NULL DEFAULT 'PAKET' CHECK (mode_pemeriksaan IN ('PAKET', 'MANUAL')),
+    paket_pemeriksaan JSONB NOT NULL DEFAULT '[]'::jsonb,
+    paragraf_pendukung TEXT,
+    status TEXT NOT NULL DEFAULT 'MENUNGGU_MEDIC'
+        CHECK (status IN ('MENUNGGU_MEDIC', 'MENUNGGU_HC', 'MENUNGGU_QSHE', 'DISETUJUI', 'DITOLAK')),
+    created_by UUID,
+    created_by_name TEXT,
+    qshe_by UUID,
+    qshe_by_name TEXT,
+    qshe_at TIMESTAMPTZ,
+    qshe_catatan TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_surat_batch_tahun_urut
+    ON public.surat_pengantar_batch (tahun_surat, nomor_urut DESC);
+
+-- 7.8 Perluasan Tabel surat_pengantar_mcu (aliran 2 tahap v1 + mutasi + paket/selisih + dokter rujukan + batch)
+DO $$
+DECLARE
+    c_name TEXT;
+BEGIN
+    SELECT conname INTO c_name
+    FROM pg_constraint
+    WHERE conrelid = 'public.surat_pengantar_mcu'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%jenis_pengantar%';
+    IF c_name IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE public.surat_pengantar_mcu DROP CONSTRAINT %I', c_name);
+    END IF;
+
+    SELECT conname INTO c_name
+    FROM pg_constraint
+    WHERE conrelid = 'public.surat_pengantar_mcu'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ILIKE '%MENUNGGU_HC%';
+    IF c_name IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE public.surat_pengantar_mcu DROP CONSTRAINT %I', c_name);
+    END IF;
+END $$;
+
+ALTER TABLE IF EXISTS public.surat_pengantar_mcu
+    ALTER COLUMN status SET DEFAULT 'MENUNGGU_MEDIC',
+    ADD CONSTRAINT surat_pengantar_mcu_status_check
+        CHECK (status IN ('MENUNGGU_MEDIC', 'MENUNGGU_HC', 'MENUNGGU_QSHE', 'DISETUJUI', 'DITOLAK'));
+
+ALTER TABLE IF EXISTS public.surat_pengantar_mcu
+    ADD COLUMN IF NOT EXISTS client TEXT,
+    ADD COLUMN IF NOT EXISTS area TEXT,
+    ADD COLUMN IF NOT EXISTS faskes_id UUID REFERENCES public.master_faskes_mcu(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS alamat_faskes TEXT,
+    ADD COLUMN IF NOT EXISTS metode_pembayaran TEXT NOT NULL DEFAULT 'Perusahaan',
+    ADD COLUMN IF NOT EXISTS is_mutasi BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS site_asal TEXT,
+    ADD COLUMN IF NOT EXISTS site_tujuan TEXT,
+    ADD COLUMN IF NOT EXISTS mode_pemeriksaan TEXT NOT NULL DEFAULT 'PAKET'
+        CHECK (mode_pemeriksaan IN ('PAKET', 'MANUAL')),
+    ADD COLUMN IF NOT EXISTS paket_vendor_id UUID REFERENCES public.vendor_paket_mcu(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS paket_nama TEXT,
+    ADD COLUMN IF NOT EXISTS parameter_tambahan TEXT,
+    ADD COLUMN IF NOT EXISTS dokter_rujukan JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS checklist_parameter_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS batch_id UUID REFERENCES public.surat_pengantar_batch(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS override_duplikat BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS alasan_override TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_surat_pengantar_batch
+    ON public.surat_pengantar_mcu (batch_id) WHERE batch_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_surat_pengantar_faskes
+    ON public.surat_pengantar_mcu (faskes_id) WHERE faskes_id IS NOT NULL;
+
+-- 7.9 Audit Trail Surat Pengantar MCU
+CREATE TABLE IF NOT EXISTS public.surat_pengantar_audit (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    surat_id UUID,
+    batch_id UUID,
+    action TEXT NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'REJECT', 'BATCH_APPROVE', 'OVERRIDE_DUPLIKAT')),
+    actor_user_id UUID,
+    actor_name TEXT,
+    actor_role TEXT,
+    before_data JSONB,
+    after_data JSONB,
+    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_surat_pengantar_audit_time
+    ON public.surat_pengantar_audit (surat_id, occurred_at DESC);
+
+-- 8. PENAUTAN AKUN LOGIN PADA LEGALITAS PERSONEL (QUALIFICATION GATE)
+ALTER TABLE IF EXISTS public.personel_legalitas
+    ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_personel_legalitas_user_id
+    ON public.personel_legalitas (user_id) WHERE user_id IS NOT NULL;
+
+
+

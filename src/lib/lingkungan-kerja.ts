@@ -100,6 +100,15 @@ export interface PenilaianRuang {
   ruangUdaraPerOrang: number | null;
   statusRuangUdara: StatusUkur;
   statusTinggiRuangan: StatusUkur;
+  /**
+   * Pencahayaan darurat — Permenkes 48/2016 Tabel 4 (min 5% intensitas normal)
+   * dan pembersihan ventilasi buatan — Permenaker 5/2018 Pasal 42 (maks 3 bulan).
+   * Sebelumnya kedua ambang ini hanya tersimpan di konstanta tanpa pernah
+   * dinilai, sehingga tidak pernah menjadi temuan.
+   */
+  statusCahayaDarurat: StatusUkur;
+  refreshVentilasiTerakhir: string | null;
+  statusPembersihanVentilasi: StatusUkur;
   /** Jumlah parameter tidak memenuhi — untuk ringkasan dashboard. */
   jumlahTidakMemenuhi: number;
 }
@@ -132,6 +141,14 @@ export function nilaiRuang(input: {
   jumlahPekerja: number | null;
   tinggiRuanganM: number | null;
   titik: HasilTitik[];
+  /** Intensitas pencahayaan normal (rata-rata lux) — dasar hitung 5% darurat. */
+  luxRata?: number | null;
+  /** Hasil ukur pencahayaan darurat (lux) pada satu titik acuan. */
+  cahayaDaruratLux?: number | null;
+  /** Tanggal pembersihan/servis ventilasi buatan terakhir (YYYY-MM-DD). */
+  tanggalBersihVentilasi?: string | null;
+  /** Tanggal acuan penilaian pembersihan ventilasi (default: hari ini). */
+  tanggalAcuan?: string | null;
   nabCustom?: {
     lux?: Record<PeruntukanRuang, number>;
     udara?: {
@@ -233,11 +250,30 @@ export function nilaiRuang(input: {
   const statusRuangUdara = nilaikan(ruangUdaraPerOrang, NAB_LAIN.ruangUdaraPerOrang.min, null);
   const statusTinggiRuangan = nilaikan(input.tinggiRuanganM, NAB_LAIN.tinggiRuangan.min, null);
 
+  // Pencahayaan darurat: minimal 5% dari intensitas normal (Permenkes 48/2016).
+  const luxNormal = input.luxRata ?? luxRata;
+  const cahayaDaruratLux = input.cahayaDaruratLux ?? null;
+  const statusCahayaDarurat: StatusUkur = (cahayaDaruratLux === null || luxNormal === null || luxNormal <= 0)
+    ? 'tidak-dinilai'
+    : nilaikan(cahayaDaruratLux, Number(((NAB_LAIN.pencahayaanDaruratPersen.min / 100) * luxNormal).toFixed(2)), null);
+
+  // Pembersihan ventilasi buatan: maksimal setiap 3 bulan (Permenaker 5/2018 Pasal 42).
+  const tglBersih = input.tanggalBersihVentilasi ? String(input.tanggalBersihVentilasi).slice(0, 10) : null;
+  const acuan = input.tanggalAcuan ? String(input.tanggalAcuan).slice(0, 10) : null;
+  let statusPembersihanVentilasi: StatusUkur = 'tidak-dinilai';
+  if (tglBersih && acuan) {
+    const ms = new Date(`${acuan}T00:00:00`).getTime() - new Date(`${tglBersih}T00:00:00`).getTime();
+    const bulan = ms / (1000 * 60 * 60 * 24 * 30.4375);
+    statusPembersihanVentilasi = bulan <= NAB_LAIN.pembersihanVentilasiBulan.max ? 'memenuhi' : 'tidak-memenuhi';
+  }
+
   const jumlahTidakMemenuhi =
     (statusLux === 'tidak-memenuhi' ? 1 : 0) +
     statusUdara.filter((u) => u.status === 'tidak-memenuhi').length +
     (statusRuangUdara === 'tidak-memenuhi' ? 1 : 0) +
-    (statusTinggiRuangan === 'tidak-memenuhi' ? 1 : 0);
+    (statusTinggiRuangan === 'tidak-memenuhi' ? 1 : 0) +
+    (statusCahayaDarurat === 'tidak-memenuhi' ? 1 : 0) +
+    (statusPembersihanVentilasi === 'tidak-memenuhi' ? 1 : 0);
 
   return {
     peruntukan: input.peruntukan,
@@ -248,6 +284,9 @@ export function nilaiRuang(input: {
     ruangUdaraPerOrang,
     statusRuangUdara,
     statusTinggiRuangan,
+    statusCahayaDarurat,
+    refreshVentilasiTerakhir: tglBersih,
+    statusPembersihanVentilasi,
     jumlahTidakMemenuhi,
   };
 }
@@ -259,6 +298,8 @@ export const CATATAN_METODE = {
   pm10: 'Debu respirabel diukur rata-rata 8 jam kerja.',
   asbes: 'Hanya pada ruang berisiko (bangunan lama, area perawatan material berserat).',
   oksigen: 'Diukur pada area kerja dengan ventilasi terbatas atau ruang tertutup.',
+  cahayaDarurat: 'Ukur lux pada jalur evakuasi dengan pencahayaan normal dimatikan; nilai minimal 5% intensitas normal.',
+  ventilasi: 'Catat tanggal terakhir pembersihan/servis ventilasi buatan; wajib maksimal setiap 3 bulan.',
 } as const;
 
 export { angka };

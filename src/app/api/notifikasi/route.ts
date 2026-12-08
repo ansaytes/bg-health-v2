@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { adminClient, getCaller } from '@/lib/questionnaire-store';
 import { muatPesertaProKawan } from '@/lib/prokawan-peserta';
-import { decrypt, isEncryptedValue } from '@/lib/encryption';
+import { decrypt, hashField, isEncryptedValue } from '@/lib/encryption';
 import {
   AMBANG,
   JENIS_META,
@@ -93,10 +93,39 @@ export async function GET(req: NextRequest) {
   const client = adminClient();
   const daftar: Notifikasi[] = [];
 
+  // Muat status keaktifan karyawan agar pekerja Resign / Withdrawn / Pensiun
+  // tidak memunculkan notifikasi hantu (yang tidak bisa dicari di Jadwal MCU).
+  const isHexHash = (v: string) => /^[a-f0-9]{64}$/i.test(v);
+  const aktifHashSet = new Set<string>();
+  const nonAktifHashSet = new Set<string>();
+  const nikDariHash = new Map<string, string>();
+  try {
+    const { data: empStatusRows } = await client
+      .from('employees')
+      .select('nik,nik_hash,employment_status')
+      .limit(5000);
+    for (const emp of (empStatusRows ?? []) as Record<string, unknown>[]) {
+      const h = String(emp.nik_hash ?? '').trim();
+      const st = String(emp.employment_status ?? 'Aktif').trim();
+      if (!h) continue;
+      if (st === 'Aktif') {
+        aktifHashSet.add(h);
+        const n = namaTerbaca(emp.nik);
+        if (n && n !== '—' && !isHexHash(n)) nikDariHash.set(h, n);
+      } else {
+        nonAktifHashSet.add(h);
+      }
+    }
+  } catch {
+    // Jika query employees gagal, biarkan set kosong agar tidak memblokir seluruh notifikasi.
+  }
+
   /* ── 1. Kontrol ProKawan ───────────────────────────────────────────── */
   try {
     const peserta = await muatPesertaProKawan({ site });
     for (const p of peserta) {
+      const pHash = p.nikHash || (p.nik ? hashField(p.nik) : '');
+      if (pHash && nonAktifHashSet.has(pHash)) continue;
       if (!p.jatuhTempo || p.sisaHari === null) continue;
       if (!perluMunculProKawan(p.sisaHari)) continue;
 
@@ -139,7 +168,7 @@ export async function GET(req: NextRequest) {
     // menghapus notifikasi lama.
     const { data: mcu } = await client
       .from('mcu_records')
-      .select('id,nik_karyawan,nama,site,tgl_mcu,tgl_expired,zonasi')
+      .select('id,nik_karyawan,nik_karyawan_hash,nama,site,tgl_mcu,tgl_expired,zonasi')
       .not('tgl_expired', 'is', null)
       .order('tgl_mcu', { ascending: false })
       .order('id', { ascending: false })
@@ -148,9 +177,22 @@ export async function GET(req: NextRequest) {
     // Satu baris per karyawan = MCU terbaru (lihat pengurutan di atas).
     const terlihat = new Set<string>();
     for (const r of (mcu ?? []) as Record<string, unknown>[]) {
-      const nik = String(r.nik_karyawan ?? '').trim();
-      if (!nik || terlihat.has(nik)) continue;
-      terlihat.add(nik);
+      const rawNik = String(r.nik_karyawan ?? '').trim();
+      const decNik = namaTerbaca(r.nik_karyawan);
+      const rawHash = String(r.nik_karyawan_hash ?? '').trim()
+        || (isHexHash(rawNik) ? rawNik : (decNik && decNik !== '—' ? (hashField(decNik) ?? '') : ''));
+      const kunciUnik = rawHash || rawNik;
+      if (!kunciUnik || terlihat.has(kunciUnik)) continue;
+      terlihat.add(kunciUnik);
+
+      // Lewati karyawan yang sudah tidak aktif (Resign / Withdrawn / Pensiun)
+      if (rawHash && nonAktifHashSet.has(rawHash)) continue;
+      if (aktifHashSet.size > 0 && rawHash && !aktifHashSet.has(rawHash)) continue;
+
+      const nikAsli = (decNik && decNik !== '—' && !isHexHash(decNik))
+        ? decNik
+        : (nikDariHash.get(rawHash) ?? '');
+      const nik = nikAsli || rawNik;
 
       if (site && String(r.site ?? '').toLowerCase() !== site.toLowerCase()) continue;
 
@@ -378,6 +420,7 @@ export async function GET(req: NextRequest) {
         sisaHari: sisa,
         tautan: JENIS_META['surat-pengantar'].tautanDefault,
         aksi: 'Proses surat',
+        ...(subjekNama ? { fokusBaris: { nama: subjekNama } } : {}),
       });
     }
   } catch {

@@ -6,7 +6,7 @@
 // Pola UI mengikuti tema aplikasi (var(--card)/var(--border)).
 
 import { useEffect, useState } from 'react';
-import { Save, Loader2, Image } from 'lucide-react';
+import { Save, Loader2, Palette } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useAppSettings } from '@/lib/use-app-settings';
@@ -17,12 +17,18 @@ import UserManagement from '@/components/administrator/UserManagement';
 import IntegrationSettings from '@/components/settings/IntegrationSettings';
 import DriveFileUpload from '@/components/settings/DriveFileUpload';
 import AccountSettings from '@/components/settings/AccountSettings';
+import LegalitasPersonelTab from '@/components/settings/LegalitasPersonelTab';
+import VendorRekananTab from '@/components/settings/VendorRekananTab';
+import ReferensiMcuTab from '@/components/settings/ReferensiMcuTab';
 
-type Tab = 'perusahaan' | 'integrasi' | 'pengguna';
+type Tab = 'perusahaan' | 'integrasi' | 'vendor_mcu' | 'referensi_mcu' | 'legalitas' | 'pengguna';
 
-const TABS: { key: Tab; label: string; superuserOnly?: boolean }[] = [
+const TABS: { key: Tab; label: string; superuserOnly?: boolean; adminOrSuper?: boolean }[] = [
   { key: 'perusahaan', label: 'Perusahaan', superuserOnly: true },
   { key: 'integrasi', label: 'Integrasi', superuserOnly: true },
+  { key: 'vendor_mcu', label: 'Vendor Rekanan', adminOrSuper: true },
+  { key: 'referensi_mcu', label: 'Matrix & Referensi MCU', adminOrSuper: true },
+  { key: 'legalitas', label: 'Legalitas Personel' },
   { key: 'pengguna', label: 'Akun & Pengguna' },
 ];
 
@@ -35,6 +41,18 @@ const TAB_HEADINGS: Record<Tab, { title: string; description: string }> = {
   integrasi: {
     title: 'Integrasi Layanan',
     description: 'Koneksi Google Drive dan penyedia AI yang dipakai aplikasi.',
+  },
+  vendor_mcu: {
+    title: 'Vendor Rekanan & Paket MoU MCU',
+    description: 'Kelola klinik/RS rekanan, masa berlaku MoU, aturan khusus vendor, dan rincian paket MCU.',
+  },
+  referensi_mcu: {
+    title: 'Matrix & Referensi Standar MCU',
+    description: 'Kelola matrix khusus per site/client/jabatan, kategori MCU, kamus parameter, dokter rujukan, dan template.',
+  },
+  legalitas: {
+    title: 'Legalitas & Kompetensi Personel',
+    description: 'Register masa berlaku STR, SIP, Sertifikat Hiperkes, dan Petugas Higiene Industri (SMKP).',
   },
   pengguna: {
     title: 'Akun & Pengguna',
@@ -86,7 +104,10 @@ export default function AppSettingsPage() {
   const inputCls = 'h-9 rounded-lg text-sm';
 
   // Non-superuser hanya melihat tab "Kelola Pengguna" (pengelolaan akun sendiri).
-  const visibleTabs = TABS.filter((t) => !t.superuserOnly || isSuperuser);
+  const isAdminOrSuper = isSuperuser || role === 'administrator';
+  const visibleTabs = TABS.filter(
+    (t) => (!t.superuserOnly || isSuperuser) && (!t.adminOrSuper || isAdminOrSuper),
+  );
 
   return (
     <div className="relative review-mcu-page app-settings-page" style={{ overflowY: 'auto', maxHeight: '100%' }}>
@@ -147,7 +168,7 @@ export default function AppSettingsPage() {
           <div className="flex flex-col gap-4">
             <section style={{ background: 'var(--card)', borderRadius: 12, padding: 16, border: '1px solid var(--border)' }}>
               <div className="flex items-center gap-2 mb-1">
-                <Image className="size-4 text-primary" />
+                <Palette className="size-4 text-primary" aria-hidden />
                 <h3 style={{ fontSize: 12.5, fontWeight: 700, margin: 0 }}>Branding &amp; Tampilan Visual</h3>
               </div>
               <p style={{ fontSize: 10.5, color: 'var(--muted-foreground)', margin: '0 0 12px' }}>
@@ -255,6 +276,10 @@ export default function AppSettingsPage() {
             )}
           </div>
         )}
+
+        {tab === 'legalitas' && <LegalitasPersonelTab />}
+        {tab === 'vendor_mcu' && <VendorRekananTab />}
+        {tab === 'referensi_mcu' && <ReferensiMcuTab />}
 
         {!loading && canEdit && tab === 'perusahaan' && (
           <div style={{ marginTop: 8 }}>

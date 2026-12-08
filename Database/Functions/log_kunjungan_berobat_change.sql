@@ -45,6 +45,7 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.log_kunjungan_berobat_change()
   FROM PUBLIC, anon, authenticated;
 
+DROP TRIGGER IF EXISTS trg_kunjungan_berobat_audit ON public.kunjungan_berobat;
 CREATE TRIGGER trg_kunjungan_berobat_audit
 AFTER INSERT OR UPDATE OR DELETE ON public.kunjungan_berobat
 FOR EACH ROW EXECUTE FUNCTION public.log_kunjungan_berobat_change();

@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 
   if (error) {
     if (/does not exist|Could not find the table|schema cache|PGRST204|PGRST205|42P01/i.test(error.message)) {
-      return NextResponse.json({ success: true, tabelSiap: false, catatan: 'Jalankan migration 20261031_inspeksi_lingkungan.sql.' });
+      return NextResponse.json({ success: true, tabelSiap: false, catatan: 'Data inspeksi lingkungan belum tersedia. Hubungi administrator.' });
     }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

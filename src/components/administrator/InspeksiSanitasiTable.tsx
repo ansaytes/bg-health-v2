@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Administrator > Higiene Industri > Riwayat Inspeksi Sanitasi
 // Rekapitulasi hasil penilaian higiene & sanitasi per job site.
@@ -19,9 +19,13 @@ interface Riwayat {
     total: number;
     sesuai: number;
     tidakSesuai: number;
+    na?: number;
     belumDinilai: number;
     persenSesuai: number;
   } | null;
+  template?: string | null;
+  temuan?: { key: string; label: string; keterangan: string; sumber: string }[] | null;
+  revisi_ke?: number | null;
   catatan: string | null;
   created_at: string;
 }
@@ -55,7 +59,7 @@ export default function InspeksiSanitasiTable() {
     : 0;
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         <div style={{ marginBottom: 8 }}>
           <h1 className="admin-form-title">Rekapitulasi Riwayat Inspeksi Sanitasi</h1>
@@ -76,7 +80,7 @@ export default function InspeksiSanitasiTable() {
           <div className="kunjungan-total-right" style={{ display: 'flex', gap: 14, fontSize: 11.5 }}>
             <span>Total: <b>{totalSesi} sesi</b></span>
             <span>Rata-rata Kepatuhan: <b style={{ color: avgKepatuhan >= 85 ? '#00B894' : '#FF7A00' }}>{avgKepatuhan}%</b></span>
-            <span>Memenuhi Standar (≥85%): <b style={{ color: '#00B894' }}>{sesiPatuh}</b></span>
+            <span>Memenuhi Standar (â‰¥85%): <b style={{ color: '#00B894' }}>{sesiPatuh}</b></span>
           </div>
         </div>
 
@@ -91,7 +95,7 @@ export default function InspeksiSanitasiTable() {
             <table style={tableStyle}>
               <thead>
                 <tr>
-                  {['Tanggal', 'Job Site', 'Inspektur', 'Tingkat Kepatuhan', 'Sesuai', 'Tidak Sesuai', 'Belum Dinilai'].map((h) => (
+                  {['Tanggal', 'Job Site', 'Inspektur', 'Tingkat Kepatuhan', 'Sesuai', 'Tidak Sesuai', 'N/A', 'Belum Dinilai', 'Temuan'].map((h) => (
                     <th key={h} style={thStyle}>{h}</th>
                   ))}
                 </tr>
@@ -103,13 +107,26 @@ export default function InspeksiSanitasiTable() {
 
                   return (
                     <tr key={r.id}>
-                      <td style={tdStyle}>{fmtDate(r.tanggal)}</td>
+                      <td style={tdStyle}>
+                        {fmtDate(r.tanggal)}
+                        {r.revisi_ke && r.revisi_ke > 1 ? (
+                          <span style={{ marginLeft: 4, fontSize: 9.5, fontWeight: 700, color: '#9a6b00' }}>R{r.revisi_ke}</span>
+                        ) : null}
+                      </td>
                       <td style={{ ...tdStyle, fontWeight: 700 }}>{r.site}</td>
                       <td style={tdStyle}>{r.inspektur ?? '-'}</td>
                       <td style={{ ...tdStyle, fontWeight: 800, color: warna }}>{k ? `${k.persenSesuai.toFixed(1)}%` : '-'}</td>
                       <td style={{ ...tdStyle, color: '#00B894' }}>{k?.sesuai ?? '-'}</td>
                       <td style={{ ...tdStyle, color: k?.tidakSesuai ? '#FF2D2D' : 'inherit' }}>{k?.tidakSesuai ?? '-'}</td>
+                      <td style={{ ...tdStyle, color: 'var(--muted-foreground)' }}>{k?.na ?? 0}</td>
                       <td style={{ ...tdStyle, color: 'var(--muted-foreground)' }}>{k?.belumDinilai ?? '-'}</td>
+                      <td style={{ ...tdStyle, fontSize: 10 }}>
+                        {r.temuan?.length ? (
+                          <span title={r.temuan.map((t) => `${t.label} (${t.sumber})`).join('\n')} style={{ color: '#FF2D2D', fontWeight: 600 }}>
+                            {r.temuan.length} item
+                          </span>
+                        ) : '-'}
+                      </td>
                     </tr>
                   );
                 })}

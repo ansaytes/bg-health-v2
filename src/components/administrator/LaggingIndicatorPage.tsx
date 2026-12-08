@@ -5,6 +5,7 @@ import { usePopup, Popup } from '@/lib/popup';
 import CenteredTabs from '@/components/ui/centered-tabs';
 import { JOBSITES } from '@/lib/lagging-data';
 import { authFetch } from '@/lib/api-client';
+import SmkpReportButton from '@/components/dashboard/SmkpReportButton';
 import InputLaggingIndicator from './InputLaggingIndicator';
 
 /**
@@ -98,7 +99,6 @@ export default function LaggingIndicatorPage() {
           onChange={setTab}
           ariaLabel="Lagging Indicator Tabs"
           compact
-          align="left"
         />
 
         {tab === 'statistik' ? <StatistikKesehatanForm /> : <InputLaggingIndicator />}
@@ -338,11 +338,15 @@ function StatistikKesehatanForm() {
           </div>
         </div>
 
-        <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
+        <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" onClick={handleLoad} disabled={loading}
             className="admin-form-btn-secondary compact-btn">
             {loading ? 'Memuat...' : 'Muat Data'}
           </button>
+          <SmkpReportButton
+            site={row.jobsite || 'All Site'}
+            tahun={row.tahun || new Date().getFullYear()}
+          />
         </div>
 
         <div style={{ height: 1, background: 'var(--border)', margin: '12px 0' }} />

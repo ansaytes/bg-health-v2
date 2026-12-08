@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Administrator > Higiene Industri > Form Pengukuran Pencahayaan
 //
@@ -198,7 +198,7 @@ export default function InspeksiPencahayaan() {
   }
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         {/* Header */}
         <div style={{ marginBottom: 8 }}>
@@ -281,8 +281,8 @@ export default function InspeksiPencahayaan() {
                 </select>
               </Field>
 
-              <Field label="Luas Ruangan (m²)">
-                <input type="number" step="any" className="admin-input" style={smallInput} value={luasM2} onChange={(e) => setLuasM2(e.target.value)} placeholder="Luas lantai m²" />
+              <Field label="Luas Ruangan (mÂ²)">
+                <input type="number" step="any" className="admin-input" style={smallInput} value={luasM2} onChange={(e) => setLuasM2(e.target.value)} placeholder="Luas lantai mÂ²" />
               </Field>
 
               <Field label="Jumlah Pekerja">
@@ -404,7 +404,7 @@ export default function InspeksiPencahayaan() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <div>
                     <span style={{ fontSize: 12, fontWeight: 700, color: evaluasiLux.memenuhi ? '#00B894' : '#FF2D2D' }}>
-                      {evaluasiLux.memenuhi ? '✓ TINGKAT PENCAHAYAAN MEMENUHI NAB' : '✗ TIDAK MEMENUHI NAB (TERDAPAT TITIK KURANG TERANG)'}
+                      {evaluasiLux.memenuhi ? 'âœ“ TINGKAT PENCAHAYAAN MEMENUHI NAB' : 'âœ— TIDAK MEMENUHI NAB (TERDAPAT TITIK KURANG TERANG)'}
                     </span>
                     <p style={{ fontSize: 11, color: 'var(--muted-foreground)', margin: '2px 0 0' }}>
                       Penilaian ruang memakai <b>Lux Terendah</b> ({evaluasiLux.min} Lux vs NAB {nabMin} Lux).

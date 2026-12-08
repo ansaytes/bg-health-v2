@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Administrator > Higiene Industri > Riwayat Kualitas Udara & Debu
 // Rekapitulasi hasil pemantauan kualitas udara dan debu industri per ruangan.
@@ -65,7 +65,7 @@ export default function InspeksiUdaraDebuTable() {
   const adaGagal = data.filter((d) => d.penilaian && d.penilaian.statusUdara && d.penilaian.statusUdara.some((x) => x.status === 'tidak-memenuhi')).length;
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         <div style={{ marginBottom: 8 }}>
           <h1 className="admin-form-title">Rekapitulasi Kualitas Udara &amp; Debu Ruangan</h1>
@@ -140,7 +140,7 @@ export default function InspeksiUdaraDebuTable() {
                         ) : '-'}
                       </td>
                       <td style={{ ...tdStyle, fontWeight: 700, color: warna }}>
-                        {!p ? 'Belum Diukur' : gagal === 0 ? '✓ Sesuai Standar' : `✗ ${gagal} Parameter Gagal`}
+                        {!p ? 'Belum Diukur' : gagal === 0 ? 'âœ“ Sesuai Standar' : `âœ— ${gagal} Parameter Gagal`}
                       </td>
                       <td style={tdStyle}>
                         {r.pengukuranTerakhir?.tanggal ? fmtDate(String(r.pengukuranTerakhir.tanggal)) : '-'}

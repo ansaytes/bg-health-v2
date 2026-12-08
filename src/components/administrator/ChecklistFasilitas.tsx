@@ -1,14 +1,14 @@
-'use client';
+﻿'use client';
 
 // Administrator > Checklist Kelaikan Fasilitas & Aset
-// (Kotak P3K · Ambulans · Sarana Ergonomi)
+// (Kotak P3K Â· Ambulans Â· Sarana Ergonomi)
 // Mengikuti model checklist "Sarana Klinik":
-//   • Tampilan kartu per kategori yang rapi & terorganisir
-//   • Kolom seragam: Item, Status (Pill dropdown), Jumlah, Kondisi, Tanggal Periksa/Expired, Catatan
-//   • Auto-save per sel tanpa tombol simpan terpisah
-//   • Filter Status, Site, dan Lokasi/Unit
-//   • Tombol Tambah Item katalog lapangan
-//   • Tautan langsung ke Register PICA jika ditemukan item rusak / tidak ada
+//   â€¢ Tampilan kartu per kategori yang rapi & terorganisir
+//   â€¢ Kolom seragam: Item, Status (Pill dropdown), Jumlah, Kondisi, Tanggal Periksa/Expired, Catatan
+//   â€¢ Auto-save per sel tanpa tombol simpan terpisah
+//   â€¢ Filter Status, Site, dan Lokasi/Unit
+//   â€¢ Tombol Tambah Item katalog lapangan
+//   â€¢ Tautan langsung ke Register PICA jika ditemukan item rusak / tidak ada
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, ExternalLink, Loader2, Plus, RefreshCw } from 'lucide-react';
@@ -151,7 +151,7 @@ export default function ChecklistFasilitas({
   const pengelompok = data?.pengelompok ?? (jenis === 'p3k' ? 'lokasi' : jenis === 'ambulans' ? 'unit' : null);
   const labelGrup = jenis === 'p3k' ? 'Lokasi Kotak' : jenis === 'ambulans' ? 'Unit Ambulans' : '';
 
-  /* ── Muat Data ─────────────────────────────────────────────────────────── */
+  /* â”€â”€ Muat Data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -188,7 +188,7 @@ export default function ChecklistFasilitas({
 
   useEffect(() => { void load(); }, [load]);
 
-  /* ── Gabungkan Katalog + Kondisi Tersimpan ──────────────────────────────── */
+  /* â”€â”€ Gabungkan Katalog + Kondisi Tersimpan â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   useEffect(() => {
     if (!data?.katalog) {
       setBaris([]);
@@ -221,7 +221,7 @@ export default function ChecklistFasilitas({
     setBaris(daftar);
   }, [data, grup, pengelompok]);
 
-  /* ── Simpan Per Sel (Optimistis, Pola Sarana Klinik) ───────────────────── */
+  /* â”€â”€ Simpan Per Sel (Optimistis, Pola Sarana Klinik) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const simpan = useCallback(async (satu: Baris, patch: Partial<Baris>) => {
     const baru: Baris = { ...satu, ...patch };
     const kunci = `${satu.grup}|${satu.katalogId}`;
@@ -291,7 +291,7 @@ export default function ChecklistFasilitas({
     }
   }, [jenis, site, pengelompok, store]);
 
-  /* ── Simpan Status Unit Ambulans ────────────────────────────────────────── */
+  /* â”€â”€ Simpan Status Unit Ambulans â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const simpanStatusUnit = useCallback(async (unitNama: string, kesiapan: string, bbm: number | null) => {
     try {
       await authFetch('/api/inspeksi/checklist', {
@@ -311,7 +311,7 @@ export default function ChecklistFasilitas({
     }
   }, [site, store]);
 
-  /* ── Filter & Kelompokkan Per Kategori (Pola Sarana Klinik) ─────────────── */
+  /* â”€â”€ Filter & Kelompokkan Per Kategori (Pola Sarana Klinik) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const kategoriMap = KATEGORI_LABEL_MAP[jenis] ?? {};
 
   const barisFiltered = useMemo(() => {
@@ -329,7 +329,7 @@ export default function ChecklistFasilitas({
     return map;
   }, [barisFiltered]);
 
-  /* ── Ringkasan Kepatuhan & Temuan ───────────────────────────────────────── */
+  /* â”€â”€ Ringkasan Kepatuhan & Temuan â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   const ringkas = useMemo(() => {
     const total = baris.length;
     const ada = baris.filter((b) => b.status === 'ada').length;
@@ -366,7 +366,7 @@ export default function ChecklistFasilitas({
     return DEFAULT_GRUP[jenis];
   }, [data?.grup, jenis]);
 
-  /* ── Gaya Tabel & Layout Bersih Mengacu Hearing Conservation / Ergonomi ── */
+  /* â”€â”€ Gaya Tabel & Layout Bersih Mengacu Hearing Conservation / Ergonomi â”€â”€ */
   const th: React.CSSProperties = {
     padding: '5px 8px',
     borderBottom: '1px solid var(--border)',
@@ -404,9 +404,9 @@ export default function ChecklistFasilitas({
   }[jenis];
 
   return (
-    <div className="admin-scroll-body checklist-fasilitas-page" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body checklist-fasilitas-page" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
-        {/* ── Judul Halaman ala Hearing Conservation / Ergonomi ── */}
+        {/* â”€â”€ Judul Halaman ala Hearing Conservation / Ergonomi â”€â”€ */}
         <div style={{ marginBottom: 8 }}>
           <h1 className="admin-form-title">Checklist Kelaikan {judulChecklist}</h1>
           <p className="admin-form-subtitle">
@@ -418,7 +418,7 @@ export default function ChecklistFasilitas({
           </p>
         </div>
 
-        {/* ── Toolbar / Filter Bar ── */}
+        {/* â”€â”€ Toolbar / Filter Bar â”€â”€ */}
         <div className="kunjungan-filter-bar checklist-fasilitas-toolbar" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div className="checklist-fasilitas-filters" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {/* Site Selector */}
@@ -674,11 +674,11 @@ export default function ChecklistFasilitas({
 
       {loading && !baris.length && (
         <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted-foreground)', fontSize: 11 }}>
-          <Loader2 className="size-4 animate-spin inline mr-1" /> Memuat checklist {judulChecklist}…
+          <Loader2 className="size-4 animate-spin inline mr-1" /> Memuat checklist {judulChecklist}â€¦
         </div>
       )}
 
-        {/* ── KELOMPOK KARTU PER KATEGORI (POLA HEARING CONSERVATION / ERGONOMI) ── */}
+        {/* â”€â”€ KELOMPOK KARTU PER KATEGORI (POLA HEARING CONSERVATION / ERGONOMI) â”€â”€ */}
         {[...perKategori.entries()].map(([kategori, list]) => {
           const siapCount = list.filter((i) => i.status === 'ada').length;
           const rusakCount = list.filter((i) => i.status === 'rusak').length;
@@ -695,7 +695,7 @@ export default function ChecklistFasilitas({
                   </h3>
                 </div>
                 <div style={{ fontSize: 10.5, color: 'var(--muted-foreground)' }}>
-                  <b style={{ color: '#00B894' }}>{siapCount}</b> siap · Total {list.length} item
+                  <b style={{ color: '#00B894' }}>{siapCount}</b> siap Â· Total {list.length} item
                   {rusakCount > 0 && <span style={{ marginLeft: 6, color: '#FF7A00', fontWeight: 600 }}>({rusakCount} rusak)</span>}
                   {tidakAdaCount > 0 && <span style={{ marginLeft: 6, color: '#FF2D2D', fontWeight: 600 }}>({tidakAdaCount} tidak ada)</span>}
                 </div>

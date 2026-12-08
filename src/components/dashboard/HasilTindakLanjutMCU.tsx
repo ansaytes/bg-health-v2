@@ -231,14 +231,12 @@ export default function HasilTindakLanjutMCU() {
           onClientsChange={value => { setClients(value); setArea(''); setSite('All Site'); }}
         />
         <div className="mcu-total-bar">
-          <span className="mcu-total-label">Total Mining Aktif:</span>
-          <span className="mcu-total-num">{followUpSummary.populasi}</span>
-          <span className="mcu-total-label" style={{ marginLeft: 6 }}>Wajib MCU:</span>
-          <span className="mcu-total-num">{followUpSummary.total}</span>
-          <span className="mcu-total-fu" style={{ color: '#B8860B' }}>Perlu FU: {followUpSummary.needs}</span>
-          <span className="mcu-total-done">Selesai FU: {followUpSummary.done}</span>
-          <span className="mcu-total-nodata">Belum Review: {followUpSummary.noReview}</span>
-          <span className="mcu-total-exempt">Exempt: {followUpSummary.exempt}</span>
+          <span><b>{followUpSummary.populasi}</b> Total Mining Aktif</span>
+          <span><b>{followUpSummary.total}</b> Wajib MCU</span>
+          <span><b style={{ color: '#B8860B' }}>{followUpSummary.needs}</b> Perlu FU</span>
+          <span><b style={{ color: '#00B894' }}>{followUpSummary.done}</b> Selesai FU</span>
+          <span><b>{followUpSummary.noReview}</b> Belum Review</span>
+          <span><b>{followUpSummary.exempt}</b> Exempt</span>
           <MCURefreshButton loading={loading} onClick={refresh} />
         </div>
       </div>

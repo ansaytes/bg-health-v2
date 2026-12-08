@@ -126,6 +126,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'PIC hanya dapat mencatat kunjungan di site sendiri' }, { status: 403 });
     }
 
+    const rujukRsBool = rujuk_rs === 'Ya' || rujuk_rs === true;
+    const isMedevacBool = rujukRsBool && (input.is_medevac === true || input.is_medevac === 'Ya');
+
     const row = {
       nik: nik && String(nik).trim() ? String(nik).trim() : null,
       nama: String(nama).trim(),
@@ -136,7 +139,8 @@ export async function POST(request: NextRequest) {
       diagnosa: diagnosa || null,
       jenis_obat: jenis_obat || null,
       izin_absen: absen === 'Ya' || absen === true,
-      rujuk_rs: rujuk_rs === 'Ya' || rujuk_rs === true,
+      rujuk_rs: rujukRsBool,
+      is_medevac: isMedevacBool,
       nama_rs: nama_rs || null,
       usia: usia ? parseInt(String(usia), 10) || null : null,
       jk: jk || null,
@@ -148,7 +152,12 @@ export async function POST(request: NextRequest) {
       updated_by_role: caller!.role,
     };
 
-    const { data, error } = await integrationAdminClient().from('kunjungan_berobat').insert(row).select();
+    let { data, error } = await integrationAdminClient().from('kunjungan_berobat').insert(row).select();
+    if (error && /is_medevac|42703/i.test(error.message)) {
+      const { is_medevac: _omit, ...fallbackRow } = row;
+      void _omit;
+      ({ data, error } = await integrationAdminClient().from('kunjungan_berobat').insert(fallbackRow).select());
+    }
 
     if (error) {
       console.error('[Kunjungan] Failed to save visit record:', error.code);

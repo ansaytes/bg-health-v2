@@ -226,20 +226,11 @@ export default function GiziKerjaDashboard({ site: initialSite }: { site?: strin
 
         {/* Auditable Food Safety KPI Badges */}
         <div className="mcu-total-bar">
-          <span className="mcu-total-label">Inspeksi Jasaboga:</span>
-          <span className="mcu-total-num">{inspeksi.length} Sesi</span>
-          <span style={{ fontWeight: 700, color: persenSLHSValid >= 80 ? '#00B894' : '#FF2D2D' }}>
-            SLHS Valid: {persenSLHSValid}%
-          </span>
-          <span style={{ fontWeight: 700, color: persenPenjamahLolos >= 90 ? '#00B894' : '#E67E22' }}>
-            Food Handler Teruji: {persenPenjamahLolos}%
-          </span>
-          <span style={{ fontWeight: 700, color: persenMenuSesuai >= 75 ? '#00B894' : '#FF7A00' }}>
-            Kalori Sesuai: {persenMenuSesuai}%
-          </span>
-          <span style={{ fontWeight: 700, color: '#3498DB' }}>
-            Tenaga Kerja: {rekap?.totalDihitung ?? 0}
-          </span>
+          <span><b>{inspeksi.length}</b> Inspeksi</span>
+          <span><b style={{ color: persenSLHSValid >= 80 ? '#00B894' : '#FF2D2D' }}>{persenSLHSValid}%</b> SLHS Valid</span>
+          <span><b style={{ color: persenPenjamahLolos >= 90 ? '#00B894' : '#E67E22' }}>{persenPenjamahLolos}%</b> Food Handler Teruji</span>
+          <span><b style={{ color: persenMenuSesuai >= 75 ? '#00B894' : '#FF7A00' }}>{persenMenuSesuai}%</b> Kalori Sesuai</span>
+          <span><b style={{ color: '#3498DB' }}>{rekap?.totalDihitung ?? 0}</b> Tenaga Kerja</span>
           <MCURefreshButton loading={loading} onClick={() => void loadData()} />
         </div>
       </div>

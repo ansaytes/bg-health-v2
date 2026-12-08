@@ -40,7 +40,13 @@ export async function GET(req: NextRequest) {
       .limit(200);
 
     if (error) {
-      return NextResponse.json({ success: true, tersedia: false, data: [], catatan: error.message });
+      console.error('[sanitasi/kebisingan] gagal membaca hasil HC:', error.message);
+      return NextResponse.json({
+        success: true,
+        tersedia: false,
+        data: [],
+        catatan: 'Hasil pengukuran kebisingan belum tersedia. Hubungi administrator.',
+      });
     }
 
     type Baris = {
@@ -105,11 +111,12 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (e) {
+    console.error('[sanitasi/kebisingan] galat tak terduga:', e);
     return NextResponse.json({
       success: true,
       tersedia: false,
       data: [],
-      catatan: e instanceof Error ? e.message : 'Modul kebisingan belum tersedia',
+      catatan: 'Hasil pengukuran kebisingan belum tersedia. Hubungi administrator.',
     });
   }
 }

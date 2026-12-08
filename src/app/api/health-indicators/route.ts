@@ -134,6 +134,14 @@ export async function POST(request: NextRequest) {
         row[f] = parseFloat(fields[f]) || 0;
       }
     }
+    // Menyimpan bukti mentah (numerator/denominator rumus) untuk "Lihat & edit".
+    // Tanpa ini, rasio tersimpan sebagai angka jadi tetapi tidak dapat
+    // direkonstruksi auditor (re-performance).
+    const raw = (fields as Record<string, unknown>).raw;
+    const sumberData = (fields as Record<string, unknown>).sumber_data;
+    if (raw !== undefined) row.raw = raw;
+    if (sumberData !== undefined) row.sumber_data = String(sumberData);
+    row.dihitung_pada = new Date().toISOString();
 
     const { data, error } = await supabase
       .from('health_indicators')
@@ -162,10 +170,16 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'PIC hanya dapat mengubah data pada site sendiri' }, { status: 403 });
     }
 
+    const raw = (fields as Record<string, unknown>).raw;
+    const sumberData = (fields as Record<string, unknown>).sumber_data;
+
     const updateData: Record<string, unknown> = {};
     for (const f of ALLOWED_FIELDS) {
       if (fields[f] !== undefined) updateData[f] = parseFloat(fields[f]) || 0;
     }
+    if (raw !== undefined) updateData.raw = raw;
+    if (sumberData !== undefined) updateData.sumber_data = String(sumberData);
+    updateData.dihitung_pada = new Date().toISOString();
 
     const { data, error } = await supabase
       .from('health_indicators')

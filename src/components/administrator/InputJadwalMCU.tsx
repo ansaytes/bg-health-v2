@@ -60,14 +60,19 @@ export default function InputJadwalMCU() {
   const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'nama', direction: 'asc' });
 
   const mcuFocusRequest = useMCUStore((s) => s.mcuFocusRequest);
+  const clearMcuFocus = useMCUStore((s) => s.clearMcuFocus);
   useEffect(() => {
     if (!mcuFocusRequest) return;
-    const target = (mcuFocusRequest.nikKaryawan || mcuFocusRequest.nama || '').trim();
+    if (mcuFocusRequest.sumber && !['mcu-expired', 'mcu-akan-expired'].includes(mcuFocusRequest.sumber)) return;
+    const rawNik = (mcuFocusRequest.nikKaryawan || '').trim();
+    const nikTerbaca = rawNik && !/^[a-f0-9]{64}$/i.test(rawNik) ? rawNik : '';
+    const target = (nikTerbaca || mcuFocusRequest.nama || '').trim();
     if (target) {
       setQuery(target);
       setPage(1);
+      clearMcuFocus();
     }
-  }, [mcuFocusRequest?.requestId]);
+  }, [mcuFocusRequest, clearMcuFocus]);
 
   const getAuthHeaders = async (): Promise<HeadersInit> => {
     const accessToken = session?.access_token || (await supabase.auth.getSession()).data.session?.access_token;

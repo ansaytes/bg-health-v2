@@ -5,6 +5,7 @@ import { applyMCUCalculations } from '@/lib/mcu-calculations';
 import { refreshQuestionnaireSnapshot } from '@/lib/questionnaire-store';
 import { getServerCaller, requireServerRole, STAFF_ROLES } from '@/lib/server-auth';
 import { integrationAdminClient } from '@/lib/integration-settings';
+import { checkUserLegalitas } from '@/lib/legalitas-guard';
 import { tulisMcuRecordTahanSkema } from '@/lib/mcu-record-write';
 
 const supabase = () => integrationAdminClient();
@@ -54,6 +55,10 @@ export async function POST(req: NextRequest) {
     const caller = await getServerCaller(req);
     const denied = requireServerRole(caller, STAFF_ROLES);
     if (denied) return denied;
+    const legalitas = await checkUserLegalitas(caller!.userId, caller!.role, 'medis_klinis');
+    if (!legalitas.allowed) {
+      return NextResponse.json({ success: false, error: legalitas.message || 'Kewenangan legalitas tidak mencukupi' }, { status: 403 });
+    }
     const body = await req.json();
     const { formData } = body;
     const calculatedFormData = applyMCUCalculations(formData || {});

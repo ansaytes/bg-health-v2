@@ -238,11 +238,11 @@ export default function FormTindakLanjut({ peserta, jenis, onSelesai }: {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" style={{ marginBottom: 10 }}>
           <label className="flex flex-col gap-1">
             <span className="text-[10px] font-semibold text-muted-foreground">Tanggal tindak lanjut</span>
-            <Input type="date" value={aktual} onChange={(e) => setAktual(e.target.value)} className="h-8 rounded-lg text-sm" />
+            <Input type="date" value={aktual} onChange={(e) => setAktual(e.target.value)} className="h-8 rounded-lg text-xs" />
           </label>
           <label className="flex flex-col gap-1 sm:col-span-2">
             <span className="text-[10px] font-semibold text-muted-foreground">Bukti / hasil pemeriksaan (link)</span>
-            <Input value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="https://… surat kontrol / hasil lab" className="h-8 rounded-lg text-sm" />
+            <Input value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="https://… surat kontrol / hasil lab" className="h-8 rounded-lg text-xs" />
           </label>
         </div>
 
@@ -292,7 +292,7 @@ export default function FormTindakLanjut({ peserta, jenis, onSelesai }: {
                               value={sistol}
                               onChange={(e) => setNilai((p) => ({ ...p, tdS: e.target.value }))}
                               placeholder={`Sistole ${String(f.nilaiMcu)}`}
-                              className="h-8 rounded-lg text-sm"
+                              className="h-8 rounded-lg text-xs"
                               style={{ minWidth: 0 }}
                             />
                             <span style={{ color: 'var(--muted-foreground)', fontWeight: 700 }}>/</span>
@@ -300,7 +300,7 @@ export default function FormTindakLanjut({ peserta, jenis, onSelesai }: {
                               value={diastol}
                               onChange={(e) => setNilai((p) => ({ ...p, tdD: e.target.value }))}
                               placeholder={`Diastole ${String(f.nilaiMcuDiastol ?? '')}`}
-                              className="h-8 rounded-lg text-sm"
+                              className="h-8 rounded-lg text-xs"
                               style={{ minWidth: 0 }}
                             />
                           </div>
@@ -320,7 +320,7 @@ export default function FormTindakLanjut({ peserta, jenis, onSelesai }: {
                           value={nilai[f.id] ?? ''}
                           onChange={(e) => setNilai((p) => ({ ...p, [f.id]: e.target.value }))}
                           placeholder={`MCU: ${String(f.nilaiMcu)}${f.rentang ? ` (normal ${f.rentang})` : ''}`}
-                          className="h-8 rounded-lg text-sm"
+                          className="h-8 rounded-lg text-xs"
                         />
                         <span style={{ fontSize: 8, color: 'var(--muted-foreground)', lineHeight: 1.3 }}>
                           {f.klasifikasi ? `${f.klasifikasi} · ` : ''}{f.alasan}
@@ -336,7 +336,7 @@ export default function FormTindakLanjut({ peserta, jenis, onSelesai }: {
 
         <label className="flex flex-col gap-1" style={{ marginBottom: 8 }}>
           <span className="text-[10px] font-semibold text-muted-foreground">Catatan dokter / QSHE Medic</span>
-          <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder={tutupParamedis ? 'Alasan penutupan (wajib)' : ''} className="h-8 rounded-lg text-sm" />
+          <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder={tutupParamedis ? 'Alasan penutupan (wajib)' : ''} className="h-8 rounded-lg text-xs" />
         </label>
 
         {/* Konfirmasi QSHE Medic : penutupan manual. Tanpa ini, FU ditutup otomatis

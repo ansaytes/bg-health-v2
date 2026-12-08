@@ -107,8 +107,10 @@ export default function MonitoringKaryawanSakit() {
   useEffect(() => { void load(); }, [load]);
 
   const mcuFocusRequest = useMCUStore((s) => s.mcuFocusRequest);
+  const clearMcuFocus = useMCUStore((s) => s.clearMcuFocus);
   useEffect(() => {
     if (!mcuFocusRequest) return;
+    if (mcuFocusRequest.sumber && !['karyawan-sakit', 'surat-kelayakan'].includes(mcuFocusRequest.sumber)) return;
     const query = (mcuFocusRequest.nama || mcuFocusRequest.nikKaryawan || '').trim();
     if (query) {
       setSearch(query);
@@ -122,9 +124,12 @@ export default function MonitoringKaryawanSakit() {
       if (match) {
         setSelected(match.id);
         setMobileShowDetail(true);
+        clearMcuFocus();
+      } else if (episodes.length > 0) {
+        clearMcuFocus();
       }
     }
-  }, [mcuFocusRequest?.requestId, episodes]);
+  }, [mcuFocusRequest, episodes, clearMcuFocus]);
 
   const filtered = useMemo(() => episodes.filter((e) => {
     if (filterStatus !== 'semua' && e.status !== filterStatus) return false;

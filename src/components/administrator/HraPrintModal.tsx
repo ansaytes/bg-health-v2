@@ -4,7 +4,7 @@
 // PT. BAGONG DEKAKA MAKMUR — HEALTH HAZARD RISK ASSESSMENT (HRA)
 // Layout A4 Landscape standar audit SMKP, ISO 45001, & Minerba
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { usePopup, Popup } from '@/lib/popup';
 import {
   Dialog,
@@ -35,18 +35,27 @@ export default function HraPrintModal({
   entries,
   currentDept = 'OPERATION',
 }: HraPrintModalProps) {
-  const [selectedDept, setSelectedDept] = useState(
-    currentDept && currentDept !== 'ALL' ? currentDept : 'OPERATION'
-  );
+  // Nilai dept DIKUNCI saat dialog dibuka. Disetel ulang dengan pola
+  // "adjust state during render" (bukan setState di effect) agar tidak memicu
+  // render berantai dan lolos aturan react-hooks/set-state-in-effect.
+  const [deptPilihan, setDeptPilihan] = useState('OPERATION');
   const [lokasiKerja, setLokasiKerja] = useState('All Area');
   const { popup, popupState, closePopup } = usePopup();
   const printRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (currentDept && currentDept !== 'ALL') {
-      setSelectedDept(currentDept);
+  // Saat dialog BARU DIBUKA (transisi tertutup→terbuka), setel ulang ke
+  // departemen pemanggil bila valid. Dikunci pada transisi isOpen supaya
+  // perubahan `entries` dari induk tidak menimpa pilihan pengguna.
+  const [dialogTerbukaSebelumnya, setDialogTerbukaSebelumnya] = useState(false);
+  if (isOpen !== dialogTerbukaSebelumnya) {
+    setDialogTerbukaSebelumnya(isOpen);
+    if (isOpen && currentDept && currentDept !== 'ALL' && currentDept !== deptPilihan) {
+      setDeptPilihan(currentDept);
     }
-  }, [currentDept]);
+  }
+
+  const selectedDept = deptPilihan;
+  const setSelectedDept = setDeptPilihan;
 
   // Filter entri sesuai departemen yang dipilih
   const filteredEntries = entries.filter((e) => {

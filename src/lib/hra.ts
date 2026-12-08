@@ -206,6 +206,12 @@ export interface HraMappingJabatan {
   nilai_r_tertinggi: number;
   kategori_risiko: string;
   dasar_pertimbangan: string;
+  /** Paket MCU spesifik yang wajib untuk jabatan ini (diturunkan dari hazard). */
+  paket_mcu?: string[] | null;
+  /** Kode bahaya dominan, mis. ['AUDIOMETRI','SPIROMETRI']. */
+  kode_hazard?: string[] | null;
+  /** Paket diperbarui otomatis terakhir kali. */
+  paket_diperbarui?: string | null;
 }
 
 /** Hitung Skor Risiko: R = P × E */

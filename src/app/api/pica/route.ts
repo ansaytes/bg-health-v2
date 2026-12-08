@@ -24,7 +24,7 @@ export const dynamic = 'force-dynamic';
 const ROLES = ['superuser', 'administrator', 'manager', 'pic'];
 
 const TABEL_SIAP_PESAN =
-  'Tabel PICA belum dibuat. Jalankan Database/Schema.sql di SQL Editor Supabase.';
+  'Tabel PICA belum tersedia di database.';
 
 const beluMAda = (pesan: string) => /42P01|PGRST205|does not exist|schema cache/i.test(pesan);
 

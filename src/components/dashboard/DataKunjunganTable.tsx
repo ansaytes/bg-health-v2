@@ -403,7 +403,7 @@ export default function DataKunjunganTable({ canEdit = false }: DataKunjunganTab
   };
 
   return (
-    <div className="raw-table-container" style={{ position: 'absolute', inset: 0 }}>
+    <div className="raw-table-container" style={{ position: 'absolute', inset: '8px 16px 14px' }}>
       {/* Header Bar */}
       <div className="raw-table-header-bar">
         <span style={{ fontWeight: 700 }}>Data Kunjungan Berobat</span>
@@ -431,14 +431,16 @@ export default function DataKunjunganTable({ canEdit = false }: DataKunjunganTab
         <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
           {YEARS.map(y => (<option key={y} value={y}>{y}</option>))}
         </select>
-        <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
-          <DownloadButton
-            variant="compact"
-            filename="Data_Kunjungan_Berobat"
-            title="Data Kunjungan Berobat"
-            getData={tableDataForExport}
-          />
-        </div>
+        {canEdit && (
+          <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
+            <DownloadButton
+              variant="compact"
+              filename="Data_Kunjungan_Berobat"
+              title="Data Kunjungan Berobat"
+              getData={tableDataForExport}
+            />
+          </div>
+        )}
       </div>
 
       {/* Table - fills remaining height */}
@@ -820,60 +822,57 @@ export default function DataKunjunganTable({ canEdit = false }: DataKunjunganTab
               </div>
 
               {editMedications.map((med, idx) => (
-                <div key={idx} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--card)', marginBottom: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      list="edit-inventory-list"
-                      placeholder="Nama Obat / BHP"
-                      value={med.nama}
-                      onChange={e => {
-                        const v = e.target.value;
-                        setEditMedications(prev => prev.map((m, i) => i === idx ? { ...m, nama: v } : m));
-                      }}
-                      style={{ flex: 1, minWidth: 0, height: 32, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--background)', padding: '0 8px', fontSize: 11.5 }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setEditMedications(prev => prev.filter((_, i) => i !== idx))}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#FF4444', padding: 4, flexShrink: 0 }}
-                      title="Hapus baris obat"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 100px), 1fr))', gap: 6 }}>
-                    <select
-                      value={med.aturan}
-                      onChange={e => {
-                        const v = e.target.value;
-                        setEditMedications(prev => prev.map((m, i) => i === idx ? { ...m, aturan: v } : m));
-                      }}
-                      style={{ width: '100%', height: 30, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--background)', padding: '0 6px', fontSize: 11 }}
-                    >
-                      {DEFAULT_DOSIS.map(d => <option key={d} value={d}>{d}</option>)}
-                    </select>
-                    <input
-                      type="number"
-                      placeholder="Qty"
-                      value={med.jumlah}
-                      onChange={e => {
-                        const v = e.target.value;
-                        setEditMedications(prev => prev.map((m, i) => i === idx ? { ...m, jumlah: v } : m));
-                      }}
-                      style={{ width: '100%', height: 30, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--background)', padding: '0 6px', fontSize: 11 }}
-                    />
-                    <select
-                      value={med.satuan}
-                      onChange={e => {
-                        const v = e.target.value;
-                        setEditMedications(prev => prev.map((m, i) => i === idx ? { ...m, satuan: v } : m));
-                      }}
-                      style={{ width: '100%', height: 30, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--background)', padding: '0 6px', fontSize: 11 }}
-                    >
-                      {['Tablet', 'Pcs', 'Btl/Flash', 'Ampul', 'Tube', 'Kapsul', 'Sachet'].map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  </div>
+                <div key={idx} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--card)', marginBottom: 8, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted-foreground)', minWidth: 16, flexShrink: 0 }}>{idx + 1}.</span>
+                  <input
+                    type="text"
+                    list="edit-inventory-list"
+                    placeholder="Nama Obat / BHP"
+                    value={med.nama}
+                    onChange={e => {
+                      const v = e.target.value;
+                      setEditMedications(prev => prev.map((m, i) => i === idx ? { ...m, nama: v } : m));
+                    }}
+                    style={{ flex: '2.3 1 160px', minWidth: 0, height: 30, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--background)', padding: '0 8px', fontSize: 11.5 }}
+                  />
+                  <select
+                    value={med.aturan}
+                    onChange={e => {
+                      const v = e.target.value;
+                      setEditMedications(prev => prev.map((m, i) => i === idx ? { ...m, aturan: v } : m));
+                    }}
+                    style={{ flex: '1 1 88px', minWidth: 0, height: 30, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--background)', padding: '0 6px', fontSize: 11 }}
+                  >
+                    {DEFAULT_DOSIS.map(d => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <input
+                    type="number"
+                    placeholder="Qty"
+                    value={med.jumlah}
+                    onChange={e => {
+                      const v = e.target.value;
+                      setEditMedications(prev => prev.map((m, i) => i === idx ? { ...m, jumlah: v } : m));
+                    }}
+                    style={{ flex: '0.5 1 60px', minWidth: 0, height: 30, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--background)', padding: '0 6px', fontSize: 11 }}
+                  />
+                  <select
+                    value={med.satuan}
+                    onChange={e => {
+                      const v = e.target.value;
+                      setEditMedications(prev => prev.map((m, i) => i === idx ? { ...m, satuan: v } : m));
+                    }}
+                    style={{ flex: '0.85 1 88px', minWidth: 0, height: 30, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--background)', padding: '0 6px', fontSize: 11 }}
+                  >
+                    {['Tablet', 'Pcs', 'Btl/Flash', 'Ampul', 'Tube', 'Kapsul', 'Sachet'].map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setEditMedications(prev => prev.filter((_, i) => i !== idx))}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#FF4444', padding: 4, flexShrink: 0 }}
+                    title="Hapus baris obat"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               ))}
             </div>

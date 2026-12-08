@@ -16,7 +16,7 @@
 //   6. Deteksi blindspot area kerja tambang (>30 hari tidak tersampling)
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardList, ShieldAlert } from 'lucide-react';
 
 import { authFetch } from '@/lib/api-client';
 import {
@@ -182,23 +182,12 @@ export default function InspeksiDashboard() {
 
         {/* Audit-Grade KPI Badges */}
         <div className="mcu-total-bar">
-          <span className="mcu-total-label">Target Jadwal:</span>
-          <span className="mcu-total-num">{e.target}</span>
-          <span style={{ fontWeight: 700, color: e.persenSelesai >= 90 ? '#00B894' : e.persenSelesai >= 75 ? '#E67E22' : '#FF2D2D' }}>
-            Realisasi: {e.selesai} ({e.persenSelesai}%)
-          </span>
-          <span style={{ fontWeight: 700, color: kritisAktif > 0 ? '#FF2D2D' : '#00B894' }}>
-            Temuan Kritis Terbuka: {kritisAktif}
-          </span>
-          <span style={{ fontWeight: 700, color: p.overdue > 0 ? '#FF2D2D' : '#00B894' }}>
-            PICA Overdue: {p.overdue}
-          </span>
-          <span style={{ fontWeight: 700, color: '#3498DB' }}>
-            MTTR: {p.mttr !== null ? `${p.mttr} Hari` : '-'}
-          </span>
-          <span style={{ fontWeight: 700, color: c.blindspot.length > 0 ? '#E67E22' : '#00B894' }}>
-            Blindspot: {c.blindspot.length} Area
-          </span>
+          <span><b>{e.target}</b> Target Jadwal</span>
+          <span><b style={{ color: e.target === 0 ? 'var(--muted-foreground)' : e.persenSelesai >= 90 ? '#00B894' : e.persenSelesai >= 75 ? '#E67E22' : '#FF2D2D' }}>{e.target > 0 ? `${e.selesai} (${e.persenSelesai}%)` : '-'}</b> Realisasi</span>
+          <span><b style={{ color: p.total === 0 && e.selesai === 0 ? 'var(--muted-foreground)' : kritisAktif > 0 ? '#FF2D2D' : '#00B894' }}>{kritisAktif}</b> Temuan Kritis</span>
+          <span><b style={{ color: p.total === 0 && e.selesai === 0 ? 'var(--muted-foreground)' : p.overdue > 0 ? '#FF2D2D' : '#00B894' }}>{p.overdue}</b> PICA Overdue</span>
+          <span><b style={{ color: p.mttr !== null ? '#3498DB' : 'var(--muted-foreground)' }}>{p.mttr !== null ? `${p.mttr} Hari` : '-'}</b> MTTR</span>
+          <span><b style={{ color: c.terdaftar === 0 ? 'var(--muted-foreground)' : c.blindspot.length > 0 ? '#E67E22' : '#00B894' }}>{c.blindspot.length}</b> Blindspot</span>
           <MCURefreshButton loading={loading} onClick={() => void load()} />
         </div>
       </div>
@@ -217,14 +206,18 @@ export default function InspeksiDashboard() {
           subtitle={`Target: ${e.target} · Selesai: ${e.selesai} · Terlewat: ${e.terlewat}`}
           className="glow-teal"
         >
-          <MCUChart
-            type="doughnut"
-            labels={['Selesai Sesuai Rencana', 'Belum Terlaksana', 'Terlewat Jadwal']}
-            values={[e.selesai, Math.max(0, e.target - e.selesai - e.terlewat), e.terlewat]}
-            colors={['#00B894', '#B0B7C3', '#FF2D2D']}
-            centerText={`${e.persenSelesai}%`}
-            percentLabels
-          />
+          {e.target > 0 ? (
+            <MCUChart
+              type="doughnut"
+              labels={['Selesai Sesuai Rencana', 'Belum Terlaksana', 'Terlewat Jadwal']}
+              values={[e.selesai, Math.max(0, e.target - e.selesai - e.terlewat), e.terlewat]}
+              colors={['#00B894', '#B0B7C3', '#FF2D2D']}
+              centerText={`${e.persenSelesai}%`}
+              percentLabels
+            />
+          ) : (
+            <KosongInspeksi label="Belum ada jadwal inspeksi" sub="Belum ada target jadwal pada periode & site ini" />
+          )}
         </MCUChartCard>
 
         {/* CARD 2: Profil Keparahan Temuan PICA (Risk Severity Matrix) */}
@@ -242,12 +235,14 @@ export default function InspeksiDashboard() {
               centerText={String(p.total)}
               percentLabels
             />
-          ) : (
+          ) : e.selesai > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#00B894', gap: 6 }}>
               <CheckCircle2 size={32} />
               <span style={{ fontSize: 12, fontWeight: 700 }}>Zero Finding</span>
               <span style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>Tidak ada temuan ketidaksesuaian</span>
             </div>
+          ) : (
+            <KosongInspeksi label="Belum ada data inspeksi" sub="Belum ada inspeksi yang terlaksana pada periode ini" />
           )}
         </MCUChartCard>
 
@@ -257,14 +252,24 @@ export default function InspeksiDashboard() {
           subtitle={`MTTR Rata-rata: ${p.mttr !== null ? `${p.mttr} Hari` : '-'} · Closed: ${p.closed} · Overdue: ${p.overdue}`}
           className="glow-orange"
         >
-          <MCUChart
-            type="doughnut"
-            labels={['Closed Selesai', 'Aktif Dalam Tenggat', 'Overdue Melewati SLA']}
-            values={[p.closed, Math.max(0, p.aktif - p.overdue), p.overdue]}
-            colors={['#00B894', '#3498DB', '#FF2D2D']}
-            centerText={String(p.total)}
-            percentLabels
-          />
+          {p.total > 0 ? (
+            <MCUChart
+              type="doughnut"
+              labels={['Closed Selesai', 'Aktif Dalam Tenggat', 'Overdue Melewati SLA']}
+              values={[p.closed, Math.max(0, p.aktif - p.overdue), p.overdue]}
+              colors={['#00B894', '#3498DB', '#FF2D2D']}
+              centerText={String(p.total)}
+              percentLabels
+            />
+          ) : e.selesai > 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#00B894', gap: 6 }}>
+              <CheckCircle2 size={32} />
+              <span style={{ fontSize: 12, fontWeight: 700 }}>Tidak Ada Temuan PICA</span>
+              <span style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>Seluruh inspeksi terlaksana tanpa temuan terbuka</span>
+            </div>
+          ) : (
+            <KosongInspeksi label="Belum ada data PICA" sub="Belum ada temuan PICA pada periode ini" />
+          )}
         </MCUChartCard>
       </div>
 
@@ -276,7 +281,16 @@ export default function InspeksiDashboard() {
           subtitle="Verifikasi Efektivitas Tindakan Korektif (ISO 45001 Klausul 10.2)"
           className="glow-amber"
         >
-          {terulang.length === 0 ? (
+          {terulang.length > 0 ? (
+            <MCUChart
+              type="bar"
+              horizontal
+              labels={terulang.slice(0, 5).map((x) => x.objek)}
+              values={terulang.slice(0, 5).map((x) => x.jumlah)}
+              colors={terulang.slice(0, 5).map(() => '#FF7A00')}
+              legendLabel="Frekuensi Temuan"
+            />
+          ) : e.selesai > 0 || p.total > 0 ? (
             <div
               style={{
                 height: '100%',
@@ -296,14 +310,7 @@ export default function InspeksiDashboard() {
               </span>
             </div>
           ) : (
-            <MCUChart
-              type="bar"
-              horizontal
-              labels={terulang.slice(0, 5).map((x) => x.objek)}
-              values={terulang.slice(0, 5).map((x) => x.jumlah)}
-              colors={terulang.slice(0, 5).map(() => '#FF7A00')}
-              legendLabel="Frekuensi Temuan"
-            />
+            <KosongInspeksi label="Belum ada data evaluasi" sub="Belum ada inspeksi atau temuan untuk dievaluasi" />
           )}
         </MCUChartCard>
 
@@ -313,7 +320,16 @@ export default function InspeksiDashboard() {
           subtitle="Akuntabilitas Departemen Terhadap Tindak Lanjut Temuan"
           className="glow-steel"
         >
-          {p.perDepartemen.length === 0 ? (
+          {p.perDepartemen.length > 0 ? (
+            <MCUChart
+              type="bar"
+              horizontal
+              labels={p.perDepartemen.slice(0, 6).map((d) => d.departemen)}
+              values={p.perDepartemen.slice(0, 6).map((d) => d.aktif)}
+              colors={p.perDepartemen.slice(0, 6).map((d) => (d.overdue > 0 ? '#FF2D2D' : '#3498DB'))}
+              legendLabel="Temuan Aktif"
+            />
+          ) : e.selesai > 0 || p.total > 0 ? (
             <div
               style={{
                 height: '100%',
@@ -331,14 +347,7 @@ export default function InspeksiDashboard() {
               <span style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>Tidak ada temuan aktif pada periode ini</span>
             </div>
           ) : (
-            <MCUChart
-              type="bar"
-              horizontal
-              labels={p.perDepartemen.slice(0, 6).map((d) => d.departemen)}
-              values={p.perDepartemen.slice(0, 6).map((d) => d.aktif)}
-              colors={p.perDepartemen.slice(0, 6).map((d) => (d.overdue > 0 ? '#FF2D2D' : '#3498DB'))}
-              legendLabel="Temuan Aktif"
-            />
+            <KosongInspeksi label="Belum ada data PICA" sub="Belum ada temuan PICA yang tercatat pada periode ini" />
           )}
         </MCUChartCard>
 
@@ -348,7 +357,16 @@ export default function InspeksiDashboard() {
           subtitle={`Area/Fasilitas Belum Tersampling >${c.ambangHari} Hari (Kepdirjen 185 Elemen V)`}
           className="glow-coral"
         >
-          {c.blindspot.length === 0 ? (
+          {c.blindspot.length > 0 ? (
+            <MCUChart
+              type="bar"
+              horizontal
+              labels={c.blindspot.slice(0, 6).map((b) => `${b.label} (${b.site})`)}
+              values={c.blindspot.slice(0, 6).map((b) => b.hariTerakhir ?? 90)}
+              colors={c.blindspot.slice(0, 6).map((b) => ((b.hariTerakhir ?? 90) >= 60 ? '#FF2D2D' : '#FF7A00'))}
+              legendLabel="Hari Belum Tersampling"
+            />
+          ) : c.terdaftar > 0 ? (
             <div
               style={{
                 height: '100%',
@@ -366,17 +384,20 @@ export default function InspeksiDashboard() {
               <span style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>Seluruh area operasional telah tersampling</span>
             </div>
           ) : (
-            <MCUChart
-              type="bar"
-              horizontal
-              labels={c.blindspot.slice(0, 6).map((b) => `${b.label} (${b.site})`)}
-              values={c.blindspot.slice(0, 6).map((b) => b.hariTerakhir ?? 90)}
-              colors={c.blindspot.slice(0, 6).map((b) => ((b.hariTerakhir ?? 90) >= 60 ? '#FF2D2D' : '#FF7A00'))}
-              legendLabel="Hari Belum Tersampling"
-            />
+            <KosongInspeksi label="Belum ada fasilitas terdaftar" sub="Belum ada area/fasilitas terdaftar untuk disampling" />
           )}
         </MCUChartCard>
       </div>
+    </div>
+  );
+}
+
+function KosongInspeksi({ label, sub }: { label: string; sub?: string }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--muted-foreground)', gap: 6, padding: 20, textAlign: 'center' }}>
+      <ClipboardList size={28} style={{ opacity: 0.3 }} />
+      <span style={{ fontSize: 11.5, fontWeight: 600 }}>{label}</span>
+      {sub && <span style={{ fontSize: 10, opacity: 0.8 }}>{sub}</span>}
     </div>
   );
 }

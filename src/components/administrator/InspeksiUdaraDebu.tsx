@@ -1,10 +1,10 @@
-'use client';
+﻿'use client';
 
 // Administrator > Higiene Industri > Form Kualitas Udara & Debu
 //
-// Standar: Permenaker 5/2018 Pasal 40–42 & Permenkes 48/2016.
-// - Parameter fisik: Suhu (23–26°C), RH (40–60%).
-// - Parameter kimia: O2 (19.5–23.5%), PM10 (<=0.15 mg/m3), Asbes (<=0.1 serat/ml).
+// Standar: Permenaker 5/2018 Pasal 40â€“42 & Permenkes 48/2016.
+// - Parameter fisik: Suhu (23â€“26Â°C), RH (40â€“60%).
+// - Parameter kimia: O2 (19.5â€“23.5%), PM10 (<=0.15 mg/m3), Asbes (<=0.1 serat/ml).
 // - Kode titik ukur terintegrasi dengan referensi titik ukur Noise Mapping.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -154,16 +154,16 @@ export default function InspeksiUdaraDebu() {
       }
 
       if (suhu !== null && (suhu < NAB_UDARA.suhu.min || suhu > NAB_UDARA.suhu.max)) {
-        issues.push(`${t.kodeTitik}: Suhu ${suhu}°C (Standar ${NAB_UDARA.suhu.min}–${NAB_UDARA.suhu.max}°C)`);
+        issues.push(`${t.kodeTitik}: Suhu ${suhu}Â°C (Standar ${NAB_UDARA.suhu.min}â€“${NAB_UDARA.suhu.max}Â°C)`);
       }
       if (hum !== null && (hum < NAB_UDARA.kelembapan.min || hum > NAB_UDARA.kelembapan.max)) {
-        issues.push(`${t.kodeTitik}: Kelembapan ${hum}% (Standar ${NAB_UDARA.kelembapan.min}–${NAB_UDARA.kelembapan.max}%)`);
+        issues.push(`${t.kodeTitik}: Kelembapan ${hum}% (Standar ${NAB_UDARA.kelembapan.min}â€“${NAB_UDARA.kelembapan.max}%)`);
       }
       if (o2 !== null && (o2 < NAB_UDARA.oksigen.min || o2 > NAB_UDARA.oksigen.max)) {
-        issues.push(`${t.kodeTitik}: Kadar Oksigen ${o2}% (Standar ${NAB_UDARA.oksigen.min}–${NAB_UDARA.oksigen.max}%)`);
+        issues.push(`${t.kodeTitik}: Kadar Oksigen ${o2}% (Standar ${NAB_UDARA.oksigen.min}â€“${NAB_UDARA.oksigen.max}%)`);
       }
       if (pm10 !== null && pm10 > (NAB_UDARA.pm10.max ?? 0.15)) {
-        issues.push(`${t.kodeTitik}: Debu PM10 ${pm10} mg/m³ (NAB Maks ${NAB_UDARA.pm10.max} mg/m³)`);
+        issues.push(`${t.kodeTitik}: Debu PM10 ${pm10} mg/mÂ³ (NAB Maks ${NAB_UDARA.pm10.max} mg/mÂ³)`);
       }
       if (asbes !== null && asbes > (NAB_UDARA.asbes.max ?? 0.1)) {
         issues.push(`${t.kodeTitik}: Asbes ${asbes} serat/ml (NAB Maks ${NAB_UDARA.asbes.max} serat/ml)`);
@@ -178,7 +178,7 @@ export default function InspeksiUdaraDebu() {
     if (luas > 0 && org > 0) {
       cubicPerPerson = Number(((luas * Math.min(tgi, 4)) / org).toFixed(1));
       if (cubicPerPerson < NAB_LAIN.ruangUdaraPerOrang.min) {
-        issues.push(`Volume ruang udara ${cubicPerPerson} m³/orang (Standar Min ${NAB_LAIN.ruangUdaraPerOrang.min} m³/orang)`);
+        issues.push(`Volume ruang udara ${cubicPerPerson} mÂ³/orang (Standar Min ${NAB_LAIN.ruangUdaraPerOrang.min} mÂ³/orang)`);
       }
     }
 
@@ -252,7 +252,7 @@ export default function InspeksiUdaraDebu() {
   }
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         {/* Header */}
         <div style={{ marginBottom: 8 }}>
@@ -279,12 +279,12 @@ export default function InspeksiUdaraDebu() {
 
         {/* Acuan Standar Cepat */}
         <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 8, background: 'var(--muted)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, fontSize: 11 }}>
-          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Suhu Nyaman:</b> 23 – 26 °C</div>
-          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Kelembapan:</b> 40 – 60 %</div>
-          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Oksigen (O₂):</b> 19,5 – 23,5 %</div>
-          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Debu PM10:</b> ≤ 0,15 mg/m³</div>
-          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Asbes Bebas:</b> ≤ 0,1 serat/ml</div>
-          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Volume Udara:</b> ≥ 10 m³/org</div>
+          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Suhu Nyaman:</b> 23 â€“ 26 Â°C</div>
+          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Kelembapan:</b> 40 â€“ 60 %</div>
+          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Oksigen (Oâ‚‚):</b> 19,5 â€“ 23,5 %</div>
+          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Debu PM10:</b> â‰¤ 0,15 mg/mÂ³</div>
+          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Asbes Bebas:</b> â‰¤ 0,1 serat/ml</div>
+          <div><b style={{ color: 'var(--brand-primary, #ff4d00)' }}>Volume Udara:</b> â‰¥ 10 mÂ³/org</div>
         </div>
 
         {/* Form Pengukuran Udara & Debu */}
@@ -346,8 +346,8 @@ export default function InspeksiUdaraDebu() {
                 </select>
               </Field>
 
-              <Field label="Luas (m²)">
-                <input type="number" step="any" className="admin-input" style={smallInput} value={luasM2} onChange={(e) => setLuasM2(e.target.value)} placeholder="Luas m²" />
+              <Field label="Luas (mÂ²)">
+                <input type="number" step="any" className="admin-input" style={smallInput} value={luasM2} onChange={(e) => setLuasM2(e.target.value)} placeholder="Luas mÂ²" />
               </Field>
 
               <Field label="Jumlah Pekerja">
@@ -372,7 +372,7 @@ export default function InspeksiUdaraDebu() {
               </Field>
 
               <div style={{ display: 'flex', alignItems: 'flex-end', height: 32 }}>
-                <span style={{ fontSize: 11, color: 'var(--muted-foreground)' }}>Standar: cuci ventilasi tiap ≤ 3 bln</span>
+                <span style={{ fontSize: 11, color: 'var(--muted-foreground)' }}>Standar: cuci ventilasi tiap â‰¤ 3 bln</span>
               </div>
             </div>
           </Section>
@@ -403,11 +403,11 @@ export default function InspeksiUdaraDebu() {
                   <tr>
                     <th style={{ ...thStyle, width: '15%' }}>Kode Titik Ukur</th>
                     <th style={{ ...thStyle, width: '22%' }}>Lokasi Titik</th>
-                    <th style={{ ...thStyle, width: '12%' }}>Suhu (°C)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>23–26</span></th>
-                    <th style={{ ...thStyle, width: '12%' }}>RH (%)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>40–60</span></th>
-                    <th style={{ ...thStyle, width: '12%' }}>O₂ (%)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>19.5–23.5</span></th>
-                    <th style={{ ...thStyle, width: '13%' }}>PM10 (mg/m³)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>≤ 0.15</span></th>
-                    <th style={{ ...thStyle, width: '10%' }}>Asbes (s/ml)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>≤ 0.1</span></th>
+                    <th style={{ ...thStyle, width: '12%' }}>Suhu (Â°C)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>23â€“26</span></th>
+                    <th style={{ ...thStyle, width: '12%' }}>RH (%)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>40â€“60</span></th>
+                    <th style={{ ...thStyle, width: '12%' }}>Oâ‚‚ (%)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>19.5â€“23.5</span></th>
+                    <th style={{ ...thStyle, width: '13%' }}>PM10 (mg/mÂ³)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>â‰¤ 0.15</span></th>
+                    <th style={{ ...thStyle, width: '10%' }}>Asbes (s/ml)<br /><span style={{ fontSize: 9, fontWeight: 'normal' }}>â‰¤ 0.1</span></th>
                     <th style={{ ...thStyle, width: '4%', textAlign: 'center' }}>Aksi</th>
                   </tr>
                 </thead>

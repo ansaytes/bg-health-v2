@@ -5,7 +5,7 @@ import { useSiteLock } from '@/lib/auth-context';
 import { ChartJS } from '@/lib/chart-register';
 import { MONTHS, JOBSITES } from '@/lib/lagging-data';
 import { fetchDashboardData } from '@/lib/dashboard-data';
-import { STANDAR_ANIMASI_BAR, BAR_LAYOUT, animasiUlang, skalaBar, useAnimationReady } from '@/lib/chart-standard';
+import { STANDAR_ANIMASI_BAR, BAR_LAYOUT, animasiUlang, skalaBar, standarLegendLabels, useAnimationReady } from '@/lib/chart-standard';
 
 const FONT = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
@@ -170,10 +170,6 @@ export default function DashboardView() {
     let cancelled = false;
     const fetchBulan = selectedMonth === 'all' ? null : selectedMonth;
 
-    setLoadingKpi(true);
-    setLoadingAsr(true);
-    setLoadingSick(fetchBulan !== null);
-
     const kpiUrl = (() => {
       const view = selectedSite === 'All Site' ? 'view=all_site&' : '';
       const siteParam = selectedSite === 'All Site' ? '' : `jobsite=${encodeURIComponent(selectedSite)}&`;
@@ -194,6 +190,12 @@ export default function DashboardView() {
         })();
 
     (async () => {
+      // Flag loading disetel DI DALAM fungsi async (bukan sinkron di badan
+      // effect) agar tidak memicu render berantai; semua hasil tetap ditandai
+      // selesai pada blok yang sama.
+      setLoadingKpi(true);
+      setLoadingAsr(true);
+      setLoadingSick(fetchBulan !== null);
       const [kpiRes, asrRes, sickRes] = await Promise.allSettled([
         fetchDashboardData<{ success: boolean; data?: KpiRow[] }>(kpiUrl),
         fetchDashboardData<{ success: boolean; data?: AsrRankRow[] }>(asrUrl),
@@ -365,7 +367,7 @@ export default function DashboardView() {
 
     const W = rect.width;
     const H = rect.height;
-    const pad = { top: 8, right: 64, bottom: 34, left: 110 };
+    const pad = { top: 12, right: 68, bottom: 48, left: 110 };
     const chartW = Math.max(W - pad.left - pad.right, 10);
     const chartH = Math.max(H - pad.top - pad.bottom, 10);
 
@@ -374,7 +376,7 @@ export default function DashboardView() {
     const maxVal = Math.max(...asrRank.map(d => d.asr), 1);
     const barCount = asrRank.length;
     const gap = chartH / barCount;
-    const barH = Math.min(20, gap * 0.7);
+    const barH = Math.min(32, Math.max(16, gap * 0.58));
 
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
@@ -407,15 +409,15 @@ export default function DashboardView() {
         ctx.stroke();
         const val = Math.round((maxVal / gridLines) * i);
         ctx.fillStyle = textCol;
-        ctx.font = '8px sans-serif';
+        ctx.font = '9px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(val.toLocaleString('id-ID'), x, pad.top + chartH + 12);
+        ctx.fillText(val.toLocaleString('id-ID'), x, pad.top + chartH + 16);
       }
       // Keterangan sumbu nilai ASR.
       ctx.fillStyle = textCol;
-      ctx.font = 'bold 8px sans-serif';
+      ctx.font = 'bold 9.5px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('ASR', pad.left + chartW / 2, pad.top + chartH + 21);
+      ctx.fillText('ASR', pad.left + chartW / 2, pad.top + chartH + 34);
 
       // Grow bars from baseline (x: pad.left)
       asrRank.forEach((d, i) => {
@@ -559,7 +561,7 @@ export default function DashboardView() {
         plugins: {
           legend: {
             position: 'bottom',
-            labels: { color: text, font: { size: 9.5, family: FONT }, boxWidth: 10, usePointStyle: true },
+            labels: standarLegendLabels(text, FONT),
           },
           tooltip: {
             mode: 'index',
@@ -665,10 +667,10 @@ export default function DashboardView() {
       </div>
 
       <div className="health-main-grid">
-        {/* LEFT column */}
+        {/* LEFT column: Statistik Kesehatan */}
         <div className="health-left-col">
           {/* Stat card */}
-          <div className="card glow-orange" style={{ flex: 1.3, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <div className="card glow-orange" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             <div className="card-head" style={{ flexShrink: 0 }}>
               <div className="card-icon" style={{ background: 'rgba(229,75,26,.1)' }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="#ff4d00" strokeWidth="2" strokeLinecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
@@ -700,15 +702,49 @@ export default function DashboardView() {
                   const ragKaptk = getRagKaptk(kaptk);
 
                   return (
-                    <div className="stats-grid">
-                      <div className="stat-box stat-wide" style={{ borderLeft: `3px solid ${ragRkk.color}`, position: 'relative' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div
+                      className="stats-grid"
+                      style={{ flex: '1 1 0%', height: '100%', gridTemplateRows: '1.25fr repeat(3, 1fr)' }}
+                    >
+                      <div
+                        className="stat-box stat-wide"
+                        style={{
+                          borderLeft: `3px solid ${ragRkk.color}`,
+                          position: 'relative',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          textAlign: 'center',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr auto 1fr',
+                            alignItems: 'center',
+                            gap: 8,
+                            width: '100%',
+                          }}
+                        >
+                          <div aria-hidden="true" />
                           <div className="stat-val" style={{ color: ragRkk.color }}>{rkk.toFixed(2)}%</div>
-                          <span style={{ fontSize: 9.5, padding: '2px 6px', borderRadius: 4, background: ragRkk.bg, color: ragRkk.color, fontWeight: 700 }}>
+                          <span
+                            style={{
+                              justifySelf: 'start',
+                              fontSize: 10,
+                              padding: '2px 7px',
+                              borderRadius: 4,
+                              background: ragRkk.bg,
+                              color: ragRkk.color,
+                              fontWeight: 700,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
                             {ragRkk.badge}
                           </span>
                         </div>
-                        <div className="stat-label">RKK - Rasio Kelayakan Kerja</div>
+                        <div className="stat-label" style={{ textAlign: 'center', width: '100%', flex: 'none' }}>
+                          RKK - Rasio Kelayakan Kerja
+                        </div>
                       </div>
 
                       <div className="stat-box" style={{ borderLeft: `3px solid ${ragCmr.color}` }}>
@@ -786,84 +822,35 @@ export default function DashboardView() {
               </div>
             )}
           </div>
-
-          {/* ASR ranking card */}
-          <div className="card glow-amber" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            <div className="card-head" style={{ flexShrink: 0 }}>
-              <div className="card-icon" style={{ background: 'rgba(255,140,66,.1)' }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="#ff8c42" strokeWidth="2" strokeLinecap="round"><rect x="4" y="2" width="16" height="20" rx="2" /><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" /></svg>
-              </div>
-              <div>
-                <h2>10 Jobsite dengan ASR tertinggi</h2>
-                <p>{isYTD ? `YTD ${selectedYear}` : `${MONTHS[effectiveMonthIdx]} ${selectedYear}`}</p>
-              </div>
-            </div>
-            <div className="chart-box" style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-              <canvas id="asrChart" style={{ position: 'absolute', inset: 0 }} />
-              {loadingAsr && (
-                <div style={{ position: 'absolute', inset: 0, background: 'color-mix(in srgb, var(--card, #fff) 85%, transparent)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3, padding: 0 }}>
-                  <div className="bm-loading is-inline" role="status" aria-live="polite" aria-label="Memuat ranking ASR">
-                    <div className="bm-loading-spinner">
-                      <div className="bm-loading-ring" aria-hidden="true" />
-                      <img src="/BM.png" alt="" width={48} height={48} className="bm-loading-logo" aria-hidden="true" />
-                    </div>
-                    <p className="bm-loading-label">Memuat ranking ASR…</p>
-                  </div>
-                </div>
-              )}
-              {!loadingAsr && asrRank.length === 0 && (
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted-foreground)', fontSize: 11, textAlign: 'center', padding: 20 }}>
-                  Belum ada data ASR untuk periode {isYTD ? `YTD ${selectedYear}` : `${MONTHS[effectiveMonthIdx]} ${selectedYear}`}
-                </div>
-              )}
-            </div>
-          </div>
         </div>
 
-        {/* RIGHT column : peringkat karyawan sakit (diagram) */}
-        <div className="card glow-coral sick-list-card">
+        {/* RIGHT column: 10 Jobsite dengan ASR tertinggi */}
+        <div className="card glow-amber" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div className="card-head" style={{ flexShrink: 0 }}>
-            <div className="card-icon" style={{ background: 'rgba(255,99,71,.1)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="#ff6347" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="19" y1="8" x2="19" y2="14" /><line x1="22" y1="11" x2="16" y2="11" /></svg>
+            <div className="card-icon" style={{ background: 'rgba(255,140,66,.1)' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#ff8c42" strokeWidth="2" strokeLinecap="round"><rect x="4" y="2" width="16" height="20" rx="2" /><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01" /></svg>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
-              <div style={{ minWidth: 0 }}>
-                <h2>Peringkat Karyawan Sakit</h2>
-                <p>{isYTD
-                  ? 'Harap Pilih Periode Bulan'
-                  : `${sickListCount} karyawan ${selectedSite !== 'All Site' ? `(${selectedSite})` : ''} - ${periodLabel} · ${sickMode === 'periode' ? 'urut jumlah periode sakit' : 'urut total hari sakit (Periode 1 + 2 + 3)'}`}</p>
-              </div>
-              {!isYTD && (
-                <select
-                  value={sickMode}
-                  onChange={(e) => setSickMode(e.target.value as 'hari' | 'periode')}
-                  title="Dasar peringkat karyawan sakit"
-                  style={{ height: 26, fontSize: 10, flexShrink: 0 }}
-                >
-                  <option value="hari">Jumlah hari sakit</option>
-                  <option value="periode">Jumlah periode</option>
-                </select>
-              )}
+            <div>
+              <h2>10 Jobsite dengan ASR tertinggi</h2>
+              <p>{isYTD ? `YTD ${selectedYear}` : `${MONTHS[effectiveMonthIdx]} ${selectedYear}`}</p>
             </div>
           </div>
-          <div className="sick-list-scroll" style={{ overflow: 'hidden' }}>
-            {isYTD ? (
-              <div className="sick-empty-state">
-                Harap Pilih Periode Bulan Untuk Menampilkan Peringkat Karyawan Sakit
-              </div>
-            ) : loadingSick ? (
-              <div className="bm-loading is-inline" role="status" aria-live="polite" aria-label="Memuat data karyawan sakit">
-                <div className="bm-loading-spinner">
-                  <div className="bm-loading-ring" aria-hidden="true" />
-                  <img src="/BM.png" alt="" width={48} height={48} className="bm-loading-logo" aria-hidden="true" />
+          <div className="chart-box" style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+            <canvas id="asrChart" style={{ position: 'absolute', inset: 0 }} />
+            {loadingAsr && (
+              <div style={{ position: 'absolute', inset: 0, background: 'color-mix(in srgb, var(--card, #fff) 85%, transparent)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 3, padding: 0 }}>
+                <div className="bm-loading is-inline" role="status" aria-live="polite" aria-label="Memuat ranking ASR">
+                  <div className="bm-loading-spinner">
+                    <div className="bm-loading-ring" aria-hidden="true" />
+                    <img src="/BM.png" alt="" width={48} height={48} className="bm-loading-logo" aria-hidden="true" />
+                  </div>
+                  <p className="bm-loading-label">Memuat ranking ASR…</p>
                 </div>
-                <p className="bm-loading-label">Memuat data karyawan sakit…</p>
               </div>
-            ) : !sickRanking.length ? (
-              <div className="sick-empty-state">Tidak ada karyawan sakit untuk filter ini.</div>
-            ) : (
-              <div className="sick-chart-wrap">
-                <canvas ref={sickCanvasRef} />
+            )}
+            {!loadingAsr && asrRank.length === 0 && (
+              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted-foreground)', fontSize: 11, textAlign: 'center', padding: 20 }}>
+                Belum ada data ASR untuk periode {isYTD ? `YTD ${selectedYear}` : `${MONTHS[effectiveMonthIdx]} ${selectedYear}`}
               </div>
             )}
           </div>

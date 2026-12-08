@@ -174,13 +174,14 @@ export async function muatPesertaProKawan(opsi: MuatPesertaOptions = {}): Promis
   )];
   const deptByNik = new Map<string, string>();
   const noWaByNik = new Map<string, string>();
+  const statusByNik = new Map<string, string>();
   if (nikHashes.length) {
     for (let i = 0; i < nikHashes.length; i += 100) {
       const chunk = nikHashes.slice(i, i + 100);
       // Nama kolom telepon berbeda antar-schema; coba bertahap.
       let emps: Record<string, unknown>[] = [];
       for (const phoneCol of ['phone_number', 'no_wa', 'phone', null]) {
-        const cols = ['nik_hash', 'department', 'job_position', phoneCol].filter(Boolean).join(',');
+        const cols = ['nik_hash', 'department', 'job_position', 'employment_status', phoneCol].filter(Boolean).join(',');
         const res = await client.from('employees').select(cols).in('nik_hash', chunk);
         if (!res.error) { emps = (res.data ?? []) as unknown as Record<string, unknown>[]; break; }
       }
@@ -188,6 +189,7 @@ export async function muatPesertaProKawan(opsi: MuatPesertaOptions = {}): Promis
         if (!emp.nik_hash) continue;
         const hash = String(emp.nik_hash);
         deptByNik.set(hash, String(emp.department || emp.job_position || ''));
+        if (emp.employment_status) statusByNik.set(hash, String(emp.employment_status));
         const wa = dekripsi(String(emp.phone_number || emp.no_wa || emp.phone || '')) ?? '';
         if (wa.trim()) noWaByNik.set(hash, wa.trim());
       }
@@ -253,6 +255,8 @@ export async function muatPesertaProKawan(opsi: MuatPesertaOptions = {}): Promis
 
     const zona = zonaRaw.toUpperCase().startsWith('M') ? 'Merah' : 'Kuning';
     const nikHash = hashField(String(row.nik_karyawan ?? '').trim());
+    const empStatus = nikHash ? statusByNik.get(nikHash) : undefined;
+    if (empStatus && empStatus !== 'Aktif') continue;
     const triggers = splitTriggers(row.trigger_zona);
 
     // Frekuensi dari kolom engine `frekuensi_evaluasi` (Bab 7 per parameter).

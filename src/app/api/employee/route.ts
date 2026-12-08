@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
   if (!caller) {
     return NextResponse.json({ success: false, error: 'Silakan masuk untuk mencari data karyawan.' }, { status: 401 });
   }
-  if (!['pic', 'administrator', 'superuser'].includes(caller.role)) {
+  if (!['pic', 'hc', 'administrator', 'superuser'].includes(caller.role)) {
     return NextResponse.json({ success: false, error: 'Akses lookup karyawan ditolak.' }, { status: 403 });
   }
   if (caller.role === 'pic' && !caller.site) {

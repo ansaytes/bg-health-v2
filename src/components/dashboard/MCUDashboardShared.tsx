@@ -10,7 +10,7 @@ import {
 import { ChartJS } from '@/lib/chart-register';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth-context';
-import { BAR_LAYOUT, STANDAR_ANIMASI_BAR, STANDAR_ANIMASI_DONUT, animasiUlang, gradientBatang, skalaBar, useAnimationReady } from '@/lib/chart-standard';
+import { BAR_LAYOUT, STANDAR_ANIMASI_BAR, STANDAR_ANIMASI_DONUT, animasiUlang, gradientBatang, skalaBar, standarLegendLabels, useAnimationReady } from '@/lib/chart-standard';
 
 function contrastColor(background: unknown, fallback: string): string {
   if (typeof background !== 'string') return fallback;
@@ -409,7 +409,7 @@ export function MCUChart({
             display: type === 'doughnut',
             // Legend di bawah untuk donut: posisi kanan menyusutkan donut.
             position: 'bottom',
-            labels: { color: textColor, font: { size: 10, weight: 'bold', family: fontFamily }, boxWidth: 12, usePointStyle: true },
+            labels: standarLegendLabels(textColor, fontFamily),
           },
           tooltip: {
             enabled: tooltips,
@@ -505,10 +505,13 @@ export function MCUChart({
         // hanya setelah animasi selesai) supaya total tidak "kosong" sesaat.
         beforeInit: (chart: ChartInstance) => {
           const original = chart.draw;
-          chart.draw = function (this: ChartInstance, ...args: unknown[]) {
-            const result = (original as (...a: unknown[]) => unknown).apply(this, args);
-            const { left, right, top, bottom } = this.chartArea;
-            const ctx = this.ctx;
+          // Arrow function: Chart.js memanggil draw() dengan `this` = chart, tetapi
+          // kita memakai referensi `chart` yang sudah tertangkap agar aturan
+          // react-hooks/unsupported-syntax (pemakaian `this` di komponen) tetap lolos.
+          chart.draw = (...args: unknown[]) => {
+            const result = (original as (...a: unknown[]) => unknown).apply(chart, args);
+            const { left, right, top, bottom } = chart.chartArea;
+            const ctx = chart.ctx;
             ctx.save();
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';

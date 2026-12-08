@@ -70,7 +70,6 @@ export default function SaranaKlinikWithChecklist({
         onChange={(k) => setTab(k as UnifiedInspeksiTab)}
         ariaLabel="Sarana & Program Inspeksi"
         compact
-        align="left"
       />
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>

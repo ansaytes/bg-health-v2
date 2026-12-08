@@ -174,14 +174,14 @@ export default function MentalHealthDashboard() {
         <div className="mcu-total-bar">
           <span className="mcu-total-label">Total Responden:</span>
           <span className="mcu-total-num">{totalResponden}</span>
-          <span style={{ fontWeight: 700, color: srqPerlu > 0 ? '#FF2D2D' : '#00B894' }}>
-            SRQ-20 ≥6 (Perlu Evaluasi): {srqPerlu}
+          <span style={{ fontWeight: 700, color: totalResponden === 0 ? 'var(--muted-foreground)' : srqPerlu > 0 ? '#FF2D2D' : '#00B894' }}>
+            SRQ-20 ≥6 (Perlu Evaluasi): {totalResponden > 0 ? srqPerlu : '-'}
           </span>
-          <span style={{ fontWeight: 700, color: dassBerat > 0 ? '#E67E22' : '#00B894' }}>
-            DASS Berat/Sangat Berat: {dassBerat}
+          <span style={{ fontWeight: 700, color: totalResponden === 0 ? 'var(--muted-foreground)' : dassBerat > 0 ? '#E67E22' : '#00B894' }}>
+            DASS Berat/Sangat Berat: {totalResponden > 0 ? dassBerat : '-'}
           </span>
-          <span style={{ fontWeight: 700, color: sdsBeratTotal > 0 ? '#E67E22' : '#00B894' }}>
-            SDS-30 Indikator Berat: {sdsBeratTotal}
+          <span style={{ fontWeight: 700, color: totalResponden === 0 ? 'var(--muted-foreground)' : sdsBeratTotal > 0 ? '#E67E22' : '#00B894' }}>
+            SDS-30 Indikator Berat: {totalResponden > 0 ? sdsBeratTotal : '-'}
           </span>
           <MCURefreshButton loading={loading} onClick={() => void loadData()} />
         </div>
@@ -292,12 +292,14 @@ export default function MentalHealthDashboard() {
               centerText={String(sdsIndikator.reduce((sum, s) => sum + s.berat, 0))}
               percentLabels
             />
-          ) : (
+          ) : sdsIndikator.length > 0 && totalResponden > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#00B894', gap: 6 }}>
               <CheckCircle2 size={32} />
               <span style={{ fontSize: 12, fontWeight: 700 }}>Nol Stresor Berat</span>
               <span style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>Tidak ada indikator SDS-30 di atas ambang 24</span>
             </div>
+          ) : (
+            <Kosong label="Belum ada data SDS-30" />
           )}
         </MCUChartCard>
 

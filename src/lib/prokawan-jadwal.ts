@@ -214,7 +214,7 @@ export async function jalankanPenjadwalan(mode: ModePenjadwalan, peserta: Pesert
         zona_risiko: u.zona,
         jadwal_tanggal: u.jadwalUsulan,
         hasil: 'BELUM',
-        catatan: `Jadwal otomatis STD/006: ${u.dasar}`,
+        catatan: u.dasar,
         created_by: 'system:jadwal-otomatis',
       });
       if (!error) { ditulis += 1; u.sudahAda = true; }

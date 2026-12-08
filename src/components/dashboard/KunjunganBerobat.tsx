@@ -845,7 +845,7 @@ export default function KunjunganBerobat() {
                   </p>
                 </div>
               </div>
-              <div className="chart-box" style={{ position: 'relative', width: '100%', height: '100%', minHeight: 180 }}>
+              <div className="chart-box" style={{ position: 'relative', width: '100%', flex: '1 1 0', minHeight: 0 }}>
                 <canvas ref={trendCanvasRef} />
               </div>
             </div>
@@ -865,7 +865,7 @@ export default function KunjunganBerobat() {
                   <p>Pasien yang berkunjung lebih dari satu kali</p>
                 </div>
               </div>
-              <div className="chart-box" style={{ position: 'relative', width: '100%', height: '100%', minHeight: 180 }}>
+              <div className="chart-box" style={{ position: 'relative', width: '100%', flex: '1 1 0', minHeight: 0 }}>
                 <canvas ref={ulangCanvasRef} />
               </div>
             </div>
@@ -888,7 +888,7 @@ export default function KunjunganBerobat() {
                   <p>Diagnosa terbanyak dari kunjungan</p>
                 </div>
               </div>
-              <div className="chart-box" style={{ position: 'relative', width: '100%', height: '100%', minHeight: 180 }}>
+              <div className="chart-box" style={{ position: 'relative', width: '100%', flex: '1 1 0', minHeight: 0 }}>
                 <canvas ref={diagCanvasRef} />
               </div>
             </div>
@@ -905,7 +905,7 @@ export default function KunjunganBerobat() {
                   <p>Agregasi jumlah obat per jenis terapi</p>
                 </div>
               </div>
-              <div className="chart-box" style={{ position: 'relative', width: '100%', height: '100%', minHeight: 180 }}>
+              <div className="chart-box" style={{ position: 'relative', width: '100%', flex: '1 1 0', minHeight: 0 }}>
                 <canvas ref={obatCanvasRef} />
               </div>
             </div>
@@ -925,7 +925,7 @@ export default function KunjunganBerobat() {
                   <p>Kunjungan berdasarkan departemen</p>
                 </div>
               </div>
-              <div className="chart-box" style={{ position: 'relative', width: '100%', height: '100%', minHeight: 180 }}>
+              <div className="chart-box" style={{ position: 'relative', width: '100%', flex: '1 1 0', minHeight: 0 }}>
                 <canvas ref={deptCanvasRef} />
               </div>
             </div>

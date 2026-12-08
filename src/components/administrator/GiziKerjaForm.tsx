@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Administrator > Higiene Industri > Form Inspeksi Gizi & Jasaboga
 //
@@ -249,7 +249,7 @@ export default function GiziKerjaForm() {
       : '#FF2D2D';
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         {/* Header Title */}
         <div style={{ marginBottom: 8 }}>
@@ -494,7 +494,7 @@ export default function GiziKerjaForm() {
             </div>
           </div>
 
-          {/* ── Kalkulator Timbangan Porsi DKBM ────────────────── */}
+          {/* â”€â”€ Kalkulator Timbangan Porsi DKBM â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           {bukaDkbm && (
             <div
               style={{
@@ -830,7 +830,7 @@ export default function GiziKerjaForm() {
 
           <div style={{ marginTop: 8, display: 'flex', gap: 14, fontSize: 10.5, color: 'var(--muted-foreground)', alignItems: 'center' }}>
             <Info size={12} />
-            <span>Standar Energi Kerja Tambang/Lapangan: <b>2.600 – 3.200 kkal/hari</b> (Aktivitas Sedang – Berat).</span>
+            <span>Standar Energi Kerja Tambang/Lapangan: <b>2.600 â€“ 3.200 kkal/hari</b> (Aktivitas Sedang â€“ Berat).</span>
           </div>
         </Section>
 

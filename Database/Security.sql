@@ -66,6 +66,25 @@ CREATE POLICY mcu_ess_service_all ON public.mcu_ess
 CREATE POLICY mcu_mental_health_service_all ON public.mcu_mental_health
   FOR ALL TO service_role USING (true) WITH CHECK (true);
 
+ALTER TABLE public.fit_to_work ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS fit_to_work_service_all ON public.fit_to_work;
+CREATE POLICY fit_to_work_service_all ON public.fit_to_work
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+ALTER TABLE public.personel_legalitas ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS personel_legalitas_service_all ON public.personel_legalitas;
+CREATE POLICY personel_legalitas_service_all ON public.personel_legalitas
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+ALTER TABLE public.medevac_rujukan_rs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.medevac_log ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS medevac_rujukan_rs_service_all ON public.medevac_rujukan_rs;
+DROP POLICY IF EXISTS medevac_log_service_all ON public.medevac_log;
+CREATE POLICY medevac_rujukan_rs_service_all ON public.medevac_rujukan_rs
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY medevac_log_service_all ON public.medevac_log
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
 ALTER TABLE public.health_indicators ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS hi_public_read ON public.health_indicators;
 DROP POLICY IF EXISTS hi_auth_all ON public.health_indicators;
@@ -143,12 +162,15 @@ DROP POLICY IF EXISTS hra_hazards_all_authenticated ON public.hra_hazards;
 DROP POLICY IF EXISTS hra_assessments_read ON public.hra_assessments;
 DROP POLICY IF EXISTS hra_hazards_read ON public.hra_hazards;
 DROP POLICY IF EXISTS hra_mapping_read ON public.hra_mapping_jabatan;
-CREATE POLICY hra_all_authenticated ON public.hra_assessments
-  FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY hra_hazards_all_authenticated ON public.hra_hazards
-  FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY hra_mapping_read ON public.hra_mapping_jabatan
-  FOR ALL TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS hra_assessments_service_all ON public.hra_assessments;
+DROP POLICY IF EXISTS hra_hazards_service_all ON public.hra_hazards;
+DROP POLICY IF EXISTS hra_mapping_service_all ON public.hra_mapping_jabatan;
+CREATE POLICY hra_assessments_service_all ON public.hra_assessments
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY hra_hazards_service_all ON public.hra_hazards
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY hra_mapping_service_all ON public.hra_mapping_jabatan
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 ALTER TABLE public.pak_cases ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS pak_write_admin ON public.pak_cases;
@@ -181,3 +203,97 @@ ALTER TABLE public.sanitasi_inspeksi ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lingkungan_ruang ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lingkungan_ukur ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.lingkungan_titik ENABLE ROW LEVEL SECURITY;
+
+
+-- === Digabungkan dari Migration_2026_12_Audit_Closure.sql ===
+ALTER TABLE IF EXISTS public.higiene_ukur ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.higiene_ukur_titik ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.higiene_nab_master ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.pengendalian_evaluasi ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.sanitasi_inspeksi_audit ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS higiene_ukur_service ON public.higiene_ukur;
+DROP POLICY IF EXISTS higiene_ukur_titik_service ON public.higiene_ukur_titik;
+DROP POLICY IF EXISTS higiene_nab_service ON public.higiene_nab_master;
+DROP POLICY IF EXISTS pengendalian_evaluasi_service ON public.pengendalian_evaluasi;
+DROP POLICY IF EXISTS sanitasi_audit_service ON public.sanitasi_inspeksi_audit;
+
+CREATE POLICY higiene_ukur_service ON public.higiene_ukur
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY higiene_ukur_titik_service ON public.higiene_ukur_titik
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY higiene_nab_service ON public.higiene_nab_master
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY pengendalian_evaluasi_service ON public.pengendalian_evaluasi
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY sanitasi_audit_service ON public.sanitasi_inspeksi_audit
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+-- === Modul Surat Pengantar MCU, Master MoU Vendor & Audit ===
+ALTER TABLE IF EXISTS public.master_parameter_mcu ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.master_kategori_mcu ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.master_matrix_mcu ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.master_faskes_mcu ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.vendor_paket_mcu ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.master_dokter_rujukan ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.surat_pengantar_mcu ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.surat_pengantar_batch ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.surat_pengantar_audit ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS master_parameter_mcu_read ON public.master_parameter_mcu;
+DROP POLICY IF EXISTS master_parameter_mcu_service ON public.master_parameter_mcu;
+CREATE POLICY master_parameter_mcu_read ON public.master_parameter_mcu
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY master_parameter_mcu_service ON public.master_parameter_mcu
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS master_kategori_mcu_read ON public.master_kategori_mcu;
+DROP POLICY IF EXISTS master_kategori_mcu_service ON public.master_kategori_mcu;
+CREATE POLICY master_kategori_mcu_read ON public.master_kategori_mcu
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY master_kategori_mcu_service ON public.master_kategori_mcu
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS master_matrix_mcu_read ON public.master_matrix_mcu;
+DROP POLICY IF EXISTS master_matrix_mcu_service ON public.master_matrix_mcu;
+CREATE POLICY master_matrix_mcu_read ON public.master_matrix_mcu
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY master_matrix_mcu_service ON public.master_matrix_mcu
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS master_faskes_mcu_read ON public.master_faskes_mcu;
+DROP POLICY IF EXISTS master_faskes_mcu_service ON public.master_faskes_mcu;
+CREATE POLICY master_faskes_mcu_read ON public.master_faskes_mcu
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY master_faskes_mcu_service ON public.master_faskes_mcu
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS vendor_paket_mcu_read ON public.vendor_paket_mcu;
+DROP POLICY IF EXISTS vendor_paket_mcu_service ON public.vendor_paket_mcu;
+CREATE POLICY vendor_paket_mcu_read ON public.vendor_paket_mcu
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY vendor_paket_mcu_service ON public.vendor_paket_mcu
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS master_dokter_rujukan_read ON public.master_dokter_rujukan;
+DROP POLICY IF EXISTS master_dokter_rujukan_service ON public.master_dokter_rujukan;
+CREATE POLICY master_dokter_rujukan_read ON public.master_dokter_rujukan
+    FOR SELECT TO authenticated USING (true);
+CREATE POLICY master_dokter_rujukan_service ON public.master_dokter_rujukan
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS surat_pengantar_mcu_service ON public.surat_pengantar_mcu;
+CREATE POLICY surat_pengantar_mcu_service ON public.surat_pengantar_mcu
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS surat_pengantar_batch_service ON public.surat_pengantar_batch;
+CREATE POLICY surat_pengantar_batch_service ON public.surat_pengantar_batch
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS surat_pengantar_audit_service ON public.surat_pengantar_audit;
+CREATE POLICY surat_pengantar_audit_service ON public.surat_pengantar_audit
+    FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON public.surat_pengantar_audit FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.surat_pengantar_audit TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE public.surat_pengantar_audit_id_seq TO service_role;
+

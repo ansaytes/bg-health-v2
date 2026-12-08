@@ -150,12 +150,11 @@ export default function MonitoringMCU() {
           onClientsChange={value => { setClients(value); setArea(''); setSite('All Site'); }}
         />
         <div className="mcu-total-bar">
-          <span className="mcu-total-label">Total:</span>
-          <span className="mcu-total-num">{summary.total}</span>
-          <span className="mcu-total-valid">Valid: {summary.valid}</span>
-          <span className="mcu-total-expired" style={{ color: MERAH_CERAH }}>Expired: {summary.expired}</span>
-          <span className="mcu-total-nodata">No Data: {summary.noData}</span>
-          <span className="mcu-total-exempt">Exempt: {summary.exempt}</span>
+          <span><b>{summary.total}</b> Total</span>
+          <span><b style={{ color: '#00B894' }}>{summary.valid}</b> Valid</span>
+          <span><b style={{ color: MERAH_CERAH }}>{summary.expired}</b> Expired</span>
+          <span><b>{summary.noData}</b> No Data</span>
+          <span><b>{summary.exempt}</b> Exempt</span>
           <MCURefreshButton loading={loading} onClick={refresh} />
         </div>
       </div>

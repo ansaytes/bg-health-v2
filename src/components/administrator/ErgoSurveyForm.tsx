@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 // Administrator > Ergonomi > Input Survei.
 // Wizard bergambar per metode (RULA FORM/116, ROSA FORM/117, WERA FORM/118): satu pertanyaan per langkah,
 // gambar resmi dari formulir, petunjuk pengisian, skor langkah & skor akhir otomatis.
@@ -109,12 +109,12 @@ export default function ErgoSurveyForm() {
   const progress = Math.round((step / last) * 100);
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         <Tabs tabs={[{ key: 'RULA', label: 'RULA' }, { key: 'ROSA', label: 'ROSA' }, { key: 'WERA', label: 'WERA' }]} value={metode} onChange={changeMetode} />
         <div style={{ marginBottom: 8, textAlign: 'left' }}>
           <h1 className="admin-form-title">Survei Ergonomi : Metode {metode}</h1>
-          <p className="admin-form-subtitle">Pengukuran internal minimal 1× per bulan; survei pihak ketiga minimal 1× per tahun. Jawab tiap langkah; skor dihitung otomatis.</p>
+          <p className="admin-form-subtitle">Pengukuran internal minimal 1Ã— per bulan; survei pihak ketiga minimal 1Ã— per tahun. Jawab tiap langkah; skor dihitung otomatis.</p>
         </div>
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
 
@@ -140,7 +140,7 @@ export default function ErgoSurveyForm() {
             })}
           </div>
 
-          {/* ─── Langkah 0: identitas ─── */}
+          {/* â”€â”€â”€ Langkah 0: identitas â”€â”€â”€ */}
           {step === 0 && (
             <>
               <div style={{ background: 'var(--muted)', borderRadius: 8, padding: '10px 14px', fontSize: 12, marginBottom: 14 }}>
@@ -150,7 +150,7 @@ export default function ErgoSurveyForm() {
               <div style={{ ...grid2, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
                 <Field label="Sumber Survei"><select className="admin-input" style={inputStyle} value={id.sumber} onChange={(e) => setI('sumber', e.target.value)}><option value="INTERNAL">Internal (Personil QSHE)</option><option value="PIHAK_KETIGA">Pihak ketiga</option></select></Field>
                 <Field label="Tanggal Pengukuran"><input type="date" className="admin-input" style={inputStyle} value={id.tanggal} onChange={(e) => setI('tanggal', e.target.value)} /></Field>
-                <Field label="Site"><select className="admin-input" style={inputStyle} value={id.site} onChange={(e) => setI('site', e.target.value)}><option value="">Pilih…</option>{SITES.map((s) => <option key={s}>{s}</option>)}</select></Field>
+                <Field label="Site"><select className="admin-input" style={inputStyle} value={id.site} onChange={(e) => setI('site', e.target.value)}><option value="">Pilihâ€¦</option>{SITES.map((s) => <option key={s}>{s}</option>)}</select></Field>
                 <Field label="Lokasi / Area Kerja"><input className="admin-input" style={inputStyle} value={id.area_kerja} onChange={(e) => setI('area_kerja', e.target.value)} /></Field>
                 <Field label="Departemen / Bagian"><input className="admin-input" style={inputStyle} value={id.departemen} onChange={(e) => setI('departemen', e.target.value)} /></Field>
                 <Field label={metode === 'ROSA' ? 'Pekerjaan / Jabatan yang Dinilai' : 'Aktivitas / Tugas yang Dinilai'}><input className="admin-input" style={inputStyle} value={id.aktivitas} onChange={(e) => setI('aktivitas', e.target.value)} /></Field>
@@ -189,7 +189,7 @@ export default function ErgoSurveyForm() {
             </>
           )}
 
-          {/* ─── Langkah pertanyaan ─── */}
+          {/* â”€â”€â”€ Langkah pertanyaan â”€â”€â”€ */}
           {q && (
             <div>
               <h2 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px' }}>{q.title}</h2>
@@ -209,7 +209,7 @@ export default function ErgoSurveyForm() {
                         <button key={c.id} type="button" onClick={() => pickChoice(q, c.id)} style={{ ...card(sel), flexDirection: 'column', alignItems: 'stretch', padding: 10 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 22 }}>
                             {lv ? <Chip text={c.id.toUpperCase()} color={c.id === 'low' ? '#00B894' : c.id === 'med' ? '#d4a000' : '#E63946'} /> : <span />}
-                            <span style={badge(sel)}>{sel ? '✓' : c.score}</span>
+                            <span style={badge(sel)}>{sel ? 'âœ“' : c.score}</span>
                           </div>
                           {c.img ? (
                             <div style={{ background: '#fff', borderRadius: 6, margin: '8px 0', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
@@ -235,7 +235,7 @@ export default function ErgoSurveyForm() {
                                 </div>
                               )}
                               <span style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                                <span style={{ ...badge(on), borderRadius: 5 }}>{on ? '✓' : (m.delta > 0 ? `+${m.delta}` : m.delta)}</span><span>{m.label}</span>
+                                <span style={{ ...badge(on), borderRadius: 5 }}>{on ? 'âœ“' : (m.delta > 0 ? `+${m.delta}` : m.delta)}</span><span>{m.label}</span>
                               </span>
                             </button>
                           );
@@ -268,12 +268,12 @@ export default function ErgoSurveyForm() {
               )}
               <div style={{ marginTop: 14, fontSize: 13 }}>
                 Skor langkah ini: <b style={{ fontSize: 20, color: values[q.key] === null ? 'var(--muted-foreground)' : BRAND }}>{values[q.key] ?? '-'}</b>
-                {q.mods && q.mods.length > 0 && values[q.key] !== null && <span style={{ fontSize: 11, color: 'var(--muted-foreground)' }}> (dibatasi {q.min}–{q.max} sesuai tabel formulir)</span>}
+                {q.mods && q.mods.length > 0 && values[q.key] !== null && <span style={{ fontSize: 11, color: 'var(--muted-foreground)' }}> (dibatasi {q.min}â€“{q.max} sesuai tabel formulir)</span>}
               </div>
             </div>
           )}
 
-          {/* ─── Langkah hasil ─── */}
+          {/* â”€â”€â”€ Langkah hasil â”€â”€â”€ */}
           {step === last && (
             <div>
               {unanswered.length > 0 && (
@@ -325,10 +325,10 @@ export default function ErgoSurveyForm() {
 
           {/* Navigasi */}
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 20, gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-            <Btn size="md" disabled={step === 0} onClick={() => setStep(step - 1)}>← Sebelumnya</Btn>
+            <Btn size="md" disabled={step === 0} onClick={() => setStep(step - 1)}>â† Sebelumnya</Btn>
             <BtnRow>
-              {step < last && <Btn kind="primary" size="md" disabled={!canNext} onClick={() => setStep(step + 1)}>{step === n ? 'Lihat Hasil →' : 'Berikutnya →'}</Btn>}
-              {step === last && <Btn kind="primary" size="md" disabled={saving || !result?.ok} onClick={submit}>{saving ? 'Menyimpan…' : 'Simpan Survei'}</Btn>}
+              {step < last && <Btn kind="primary" size="md" disabled={!canNext} onClick={() => setStep(step + 1)}>{step === n ? 'Lihat Hasil â†’' : 'Berikutnya â†’'}</Btn>}
+              {step === last && <Btn kind="primary" size="md" disabled={saving || !result?.ok} onClick={submit}>{saving ? 'Menyimpanâ€¦' : 'Simpan Survei'}</Btn>}
             </BtnRow>
           </div>
           {step === 0 && !identOk && <p style={{ fontSize: 11, color: 'var(--muted-foreground)', textAlign: 'right', margin: '6px 0 0' }}>Lengkapi semua kolom identitas (termasuk pekerja yang diamati) untuk melanjutkan.</p>}
@@ -342,7 +342,7 @@ export default function ErgoSurveyForm() {
 function ScoreTable({ metode, hasil }: { metode: Metode; hasil: Record<string, any> }) {
   const rows: [string, string | number][] =
     metode === 'RULA' ? [['Posture Score A (Table A)', hasil.skorA], ['Posture Score B (Table B)', hasil.skorB], ['Wrist & Arm Score = A + otot + beban (baris Table C)', hasil.skorC], ['Neck, Trunk & Leg Score = B + otot + beban (kolom Table C)', hasil.skorD], ['Grand Score (Table C)', hasil.akhir]]
-    : metode === 'ROSA' ? [['Section A (kursi)', hasil.sectionA], ['Section B (phone × monitor', hasil.sectionB], ['Section C: mouse × keyboard', hasil.sectionC], ['Peripherals and Monitor Score', hasil.periph], ['ROSA Final Score', hasil.akhir]]
+    : metode === 'ROSA' ? [['Section A (kursi)', hasil.sectionA], ['Section B (phone Ã— monitor', hasil.sectionB], ['Section C: mouse Ã— keyboard', hasil.sectionC], ['Peripherals and Monitor Score', hasil.periph], ['ROSA Final Score', hasil.akhir]]
     : [['1. Bahu', hasil.faktor[0]], ['2. Pergelangan tangan', hasil.faktor[1]], ['3. Punggung', hasil.faktor[2]], ['4. Leher', hasil.faktor[3]], ['5. Kaki', hasil.faktor[4]], ['6. Kuat', hasil.faktor[5]], ['7. Getaran', hasil.faktor[6]], ['8. Menekan langsung', hasil.faktor[7]], ['9. Durasi kerja', hasil.faktor[8]], ['Final Score (jumlah 9 faktor)', hasil.akhir]];
   return (
     <table style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: 320 }}>

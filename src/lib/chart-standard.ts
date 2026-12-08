@@ -89,6 +89,19 @@ export function warnaBar(index: number): string {
   return PALET_BAR[index % PALET_BAR.length];
 }
 
+/** Konfigurasi label legend ringkas & rapi untuk seluruh chart aplikasi. */
+export function standarLegendLabels(color: string, family: string) {
+  return {
+    color,
+    font: { size: 9, weight: 500 as const, family },
+    boxWidth: 7,
+    boxHeight: 7,
+    padding: 6,
+    usePointStyle: true,
+    pointStyle: 'circle' as const,
+  };
+}
+
 /**
  * KANVAS GRADIENT BATANG — meniru efek diagram "10 Site ASR tertinggi".
  *

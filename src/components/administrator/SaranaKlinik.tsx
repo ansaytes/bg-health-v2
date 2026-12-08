@@ -1,15 +1,15 @@
-'use client';
+﻿'use client';
 
 // Administrator > Sarana & Prasarana Klinik
 //
-// DASAR: BG/QSHE/SOP/028 poin 5.5 — daftar ruangan, peralatan medis, sarana
+// DASAR: BG/QSHE/SOP/028 poin 5.5 â€” daftar ruangan, peralatan medis, sarana
 // penunjang, dan alat evakuasi. Dokumen menutup dengan catatan:
 //
 //   "Sarana dan Prasarana Kesehatan di jobsite bersifat menyesuaikan apabila
 //    tidak disediakan oleh klien / customer."
 //
 // Karena itu katalog SOP dipakai sebagai ACUAN, dan setiap site mengisi
-// kondisinya sendiri. Item boleh ditambah manual sesuai kondisi lapangan —
+// kondisinya sendiri. Item boleh ditambah manual sesuai kondisi lapangan â€”
 // daftar dokumen memang lebih lengkap daripada kenyataan saat ini, dan
 // memaksanya hanya akan menghasilkan data palsu.
 
@@ -156,7 +156,7 @@ export default function SaranaKlinik({ onBukaPica }: { onBukaPica?: () => void }
   };
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         {/* Judul Halaman ala Hearing Conservation / Ergonomi */}
         <div style={{ marginBottom: 8 }}>
@@ -233,7 +233,7 @@ export default function SaranaKlinik({ onBukaPica }: { onBukaPica?: () => void }
                   }}
                   title="Buka Register PICA untuk menindaklanjuti temuan ini"
                 >
-                  {ringkasan.rusak} Temuan Rusak → PICA
+                  {ringkasan.rusak} Temuan Rusak â†’ PICA
                 </Button>
               )}
             </div>
@@ -255,7 +255,7 @@ export default function SaranaKlinik({ onBukaPica }: { onBukaPica?: () => void }
 
         {loading && !items.length && (
           <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted-foreground)', fontSize: 12 }}>
-            <Loader2 className="size-4 animate-spin inline mr-1" /> Memuat sarana…
+            <Loader2 className="size-4 animate-spin inline mr-1" /> Memuat saranaâ€¦
           </div>
         )}
 
@@ -269,7 +269,7 @@ export default function SaranaKlinik({ onBukaPica }: { onBukaPica?: () => void }
                 </h3>
               </div>
               <div style={{ fontSize: 10.5, color: 'var(--muted-foreground)' }}>
-                {list.filter((i) => i.status === 'ada').length} tersedia · {list.length} item
+                {list.filter((i) => i.status === 'ada').length} tersedia Â· {list.length} item
               </div>
             </div>
             <div className="sarana-klinik-table-scroll" style={{ overflowX: 'auto' }}>
@@ -411,7 +411,7 @@ export default function SaranaKlinik({ onBukaPica }: { onBukaPica?: () => void }
   );
 }
 
-/** Form menambah item katalog di luar daftar SOP — sesuai kondisi lapangan. */
+/** Form menambah item katalog di luar daftar SOP â€” sesuai kondisi lapangan. */
 function FormTambah({ onSelesai }: { onSelesai: () => void }) {
   const store = useMCUStore();
   const [nama, setNama] = useState('');

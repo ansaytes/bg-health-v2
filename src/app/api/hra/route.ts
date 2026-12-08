@@ -10,7 +10,33 @@ import { getKategoriRisiko, hitungSkorRisiko } from '@/lib/hra';
 
 export const dynamic = 'force-dynamic';
 
+const READ_ROLES = ['superuser', 'administrator', 'manager', 'pic', 'hc'];
+const KONTROL_TINGKAT_VALID = new Set([
+  'APD',
+  'ADMINISTRATIF',
+  'ENGINEERING',
+  'SUBSTITUSI',
+  'ELIMINASI',
+  'TIDAK_ADA',
+]);
+
+function parseSkor15(val: unknown, label: string): { value: number } | { error: string } {
+  const n = Number(val);
+  if (!Number.isInteger(n) || n < 1 || n > 5) {
+    return { error: `${label} harus berupa bilangan bulat antara 1 sampai 5.` };
+  }
+  return { value: n };
+}
+
+function normalizeKontrolTingkat(val: unknown): string | null {
+  const s = String(val ?? 'APD').trim().toUpperCase().replace(/\s+/g, '_');
+  return KONTROL_TINGKAT_VALID.has(s) ? s : null;
+}
+
 export async function GET(req: NextRequest) {
+  const auth = await requireCaller(req, READ_ROLES);
+  if ('error' in auth) return auth.error;
+
   const p = new URL(req.url).searchParams;
   const resource = p.get('resource') || 'hazards';
 
@@ -112,40 +138,74 @@ export async function GET(req: NextRequest) {
   }
 }
 
+function buildValidatedPayload(body: Record<string, unknown>, includeUpdatedAt = false) {
+  const pInit = parseSkor15(body.init_p, 'Probabilitas awal (init_p)');
+  if ('error' in pInit) return { error: pInit.error };
+  const eInit = parseSkor15(body.init_e, 'Efek awal (init_e)');
+  if ('error' in eInit) return { error: eInit.error };
+  const pRes = parseSkor15(body.res_p, 'Probabilitas residual (res_p)');
+  if ('error' in pRes) return { error: pRes.error };
+  const eRes = parseSkor15(body.res_e, 'Efek residual (res_e)');
+  if ('error' in eRes) return { error: eRes.error };
+
+  const init_p = pInit.value;
+  const init_e = eInit.value;
+  const init_r = hitungSkorRisiko(init_p, init_e);
+  const res_p = pRes.value;
+  const res_e = eRes.value;
+  const res_r = hitungSkorRisiko(res_p, res_e);
+  if (res_r > init_r) {
+    return { error: 'Skor risiko residual (res_r) tidak boleh lebih tinggi dari risiko awal (init_r).' };
+  }
+
+  const kontrol_tingkat = normalizeKontrolTingkat(body.kontrol_tingkat);
+  if (!kontrol_tingkat) {
+    return { error: 'Tingkat pengendalian (kontrol_tingkat) tidak valid.' };
+  }
+
+  const jenis_pekerjaan = String(body.jenis_pekerjaan || '').trim();
+  const sumber_hazard = String(body.sumber_hazard || '').trim();
+  const kelompok_berisiko = String(body.kelompok_beresiko ?? body.kelompok_berisiko ?? '').trim();
+  const efek_kesehatan = String(body.efek_kesehatan || '').trim();
+  if (!jenis_pekerjaan || !sumber_hazard || !kelompok_berisiko || !efek_kesehatan) {
+    return { error: 'Jenis pekerjaan, sumber hazard, kelompok berisiko, dan efek kesehatan wajib diisi.' };
+  }
+
+  const payload: Record<string, unknown> = {
+    departemen: String(body.departemen || 'OPERATION').trim(),
+    no_urut: Number(body.nomor_urut) || null,
+    jenis_pekerjaan,
+    jenis_hazard: String(body.jenis_hazard || 'Fisika').trim(),
+    sumber_hazard,
+    kelompok_berisiko,
+    efek_kesehatan,
+    init_p,
+    init_e,
+    init_r,
+    tindakan_pencegahan: String(body.tindakan_pencegahan || '').trim(),
+    kontrol_tingkat,
+    res_p,
+    res_e,
+    res_r,
+    regulasi: String(body.regulasi || '').trim(),
+  };
+  if (includeUpdatedAt) payload.updated_at = new Date().toISOString();
+  return { payload };
+}
+
 export async function POST(req: NextRequest) {
+  const auth = await requireCaller(req, ADMIN_ROLES);
+  if ('error' in auth) return auth.error;
+
   try {
     const body = await req.json();
-    const init_p = Number(body.init_p) || 1;
-    const init_e = Number(body.init_e) || 1;
-    const init_r = hitungSkorRisiko(init_p, init_e);
-
-    const res_p = Number(body.res_p) || 1;
-    const res_e = Number(body.res_e) || 1;
-    const res_r = hitungSkorRisiko(res_p, res_e);
-
-    const payload = {
-      departemen: String(body.departemen || 'OPERATION').trim(),
-      no_urut: Number(body.nomor_urut) || null,
-      jenis_pekerjaan: String(body.jenis_pekerjaan || '').trim(),
-      jenis_hazard: String(body.jenis_hazard || 'Fisika').trim(),
-      sumber_hazard: String(body.sumber_hazard || '').trim(),
-      kelompok_berisiko: String(body.kelompok_beresiko || '').trim(),
-      efek_kesehatan: String(body.efek_kesehatan || '').trim(),
-      init_p,
-      init_e,
-      init_r,
-      tindakan_pencegahan: String(body.tindakan_pencegahan || '').trim(),
-      kontrol_tingkat: body.kontrol_tingkat || 'APD',
-      res_p,
-      res_e,
-      res_r,
-      regulasi: String(body.regulasi || '').trim(),
-    };
+    const built = buildValidatedPayload(body);
+    if ('error' in built) return fail(built.error ?? 'Input HRA tidak valid', 400);
 
     // Simpan ke Supabase
     const { data, error } = await db
       .from('hra_hazards')
-      .insert(payload)
+      .insert(built.payload)
       .select()
       .single();
 
@@ -160,39 +220,20 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const auth = await requireCaller(req, ADMIN_ROLES);
+  if ('error' in auth) return auth.error;
+
   try {
     const body = await req.json();
-    const id = body.id;
+    const id = String(body.id || '').trim();
     if (!id) return fail('ID entri HRA wajib diberikan', 400);
 
-    const init_p = Number(body.init_p) || 1;
-    const init_e = Number(body.init_e) || 1;
-    const res_p = Number(body.res_p) || 1;
-    const res_e = Number(body.res_e) || 1;
-
-    const payload = {
-      departemen: body.departemen,
-      no_urut: body.nomor_urut,
-      jenis_pekerjaan: body.jenis_pekerjaan,
-      jenis_hazard: body.jenis_hazard,
-      sumber_hazard: body.sumber_hazard,
-      kelompok_berisiko: body.kelompok_beresiko,
-      efek_kesehatan: body.efek_kesehatan,
-      init_p,
-      init_e,
-      init_r: hitungSkorRisiko(init_p, init_e),
-      tindakan_pencegahan: body.tindakan_pencegahan,
-      kontrol_tingkat: body.kontrol_tingkat,
-      res_p,
-      res_e,
-      res_r: hitungSkorRisiko(res_p, res_e),
-      regulasi: body.regulasi,
-      updated_at: new Date().toISOString(),
-    };
+    const built = buildValidatedPayload(body, true);
+    if ('error' in built) return fail(built.error ?? 'Input HRA tidak valid', 400);
 
     const { data, error } = await db
       .from('hra_hazards')
-      .update(payload)
+      .update(built.payload)
       .eq('id', id)
       .select()
       .single();
@@ -208,9 +249,12 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const auth = await requireCaller(req, ADMIN_ROLES);
+  if ('error' in auth) return auth.error;
+
   try {
     const p = new URL(req.url).searchParams;
-    const id = p.get('id');
+    const id = String(p.get('id') || '').trim();
     if (!id) return fail('ID entri HRA wajib diberikan', 400);
 
     const { error } = await db.from('hra_hazards').delete().eq('id', id);

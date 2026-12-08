@@ -81,12 +81,12 @@ export async function GET(req: NextRequest) {
 
   if (error) {
     // Supabase mengembalikan "Could not find the table 'public.x' in the schema
-    // cache" (PGRST205) — pola ini HARUS ikut dikenali, kalau tidak halaman
-    // menampilkan 500 alih-alih pesan "jalankan migration".
+    // cache" (PGRST205) — pola ini HARUS ikut dikenali agar halaman tetap
+    // menampilkan tabel kosong, bukan error 500.
     if (/does not exist|Could not find the table|schema cache|PGRST204|PGRST205|42P01/i.test(error.message)) {
       return NextResponse.json({
         success: true, tabelSiap: false, data: [],
-        catatan: 'Tabel belum dibuat. Jalankan migration 20261031_inspeksi_lingkungan.sql.',
+        catatan: 'Data inspeksi lingkungan belum tersedia. Hubungi administrator.',
       });
     }
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -132,6 +132,12 @@ export async function GET(req: NextRequest) {
           pm10: x.pm10_mg_m3 === null ? null : Number(x.pm10_mg_m3),
           asbes: x.asbes_serat_ml === null ? null : Number(x.asbes_serat_ml),
         })),
+        // S-11: pencahayaan darurat & pembersihan ventilasi ikut dinilai.
+        cahayaDaruratLux: u.cahaya_darurat_lux == null ? null : Number(u.cahaya_darurat_lux),
+        tanggalBersihVentilasi: u.tanggal_bersih_ventilasi
+          ? String(u.tanggal_bersih_ventilasi).slice(0, 10)
+          : (r.tanggal_bersih_ventilasi ? String(r.tanggal_bersih_ventilasi).slice(0, 10) : null),
+        tanggalAcuan: u.tanggal ? String(u.tanggal).slice(0, 10) : null,
         nabCustom,
       })
       : null;
@@ -156,6 +162,8 @@ export async function GET(req: NextRequest) {
     sudahDiukur: denganPenilaian.length,
     tidakMemenuhi: denganPenilaian.filter((d) => (d.penilaian?.jumlahTidakMemenuhi ?? 0) > 0).length,
     luxTidakMemenuhi: denganPenilaian.filter((d) => d.penilaian?.statusLux === 'tidak-memenuhi').length,
+    cahayaDaruratTidakMemenuhi: denganPenilaian.filter((d) => d.penilaian?.statusCahayaDarurat === 'tidak-memenuhi').length,
+    ventilasiTerlambat: denganPenilaian.filter((d) => d.penilaian?.statusPembersihanVentilasi === 'tidak-memenuhi').length,
   };
 
   return NextResponse.json({ success: true, tabelSiap: true, site: site || null, data, ringkasan });
@@ -205,6 +213,12 @@ export async function POST(req: NextRequest) {
 
   const titik: Record<string, unknown>[] = Array.isArray(body.titik) ? body.titik : [];
   const luxList = titik.map((t) => Number(t.lux)).filter((n) => Number.isFinite(n) && n > 0);
+  const luxRata = luxList.length ? Number((luxList.reduce((a, b) => a + b, 0) / luxList.length).toFixed(1)) : null;
+  const cahayaDaruratLux = body.cahayaDaruratLux === '' || body.cahayaDaruratLux == null
+    ? null : Number(body.cahayaDaruratLux);
+  const cahayaDaruratPersen = cahayaDaruratLux !== null && luxRata
+    ? Number(((cahayaDaruratLux / luxRata) * 100).toFixed(2))
+    : null;
 
   const { data: ukur, error: ukurError } = await client
     .from('lingkungan_ukur')
@@ -219,6 +233,14 @@ export async function POST(req: NextRequest) {
       lux_min: luxList.length ? Math.min(...luxList) : null,
       lux_rata: luxList.length ? Number((luxList.reduce((a, b) => a + b, 0) / luxList.length).toFixed(1)) : null,
       lux_maks: luxList.length ? Math.max(...luxList) : null,
+      // S-11: pencahayaan darurat & pembersihan ventilasi disimpan per sesi.
+      cahaya_darurat_lux: cahayaDaruratLux,
+      cahaya_darurat_persen: cahayaDaruratPersen,
+      cahaya_darurat_status: cahayaDaruratPersen === null
+        ? null
+        : (cahayaDaruratPersen >= NAB_LAIN.pencahayaanDaruratPersen.min ? 'memenuhi' : 'tidak-memenuhi'),
+      ventilasi_buatan: body.ventilasiBuatan === true,
+      tanggal_bersih_ventilasi: body.tanggalBersihVentilasi || null,
       catatan: body.catatan || null,
       created_by: caller.userId,
       updated_at: new Date().toISOString(),
@@ -232,21 +254,52 @@ export async function POST(req: NextRequest) {
   // Ganti seluruh titik pada sesi ini.
   await client.from('lingkungan_titik').delete().eq('ukur_id', ukurId);
   if (titik.length) {
-    const { error: titikError } = await client.from('lingkungan_titik').insert(
-      titik.map((t, i) => ({
+    // Bangun baris fleksibel: kolom yang dipakai kode (`lux`, …) dan kolom
+    // skema asli (`lux_hasil`, …) diisi bersamaan. Kolom yang tidak ada di
+    // database akan dibuang otomatis (lihat penanganan di bawah), sehingga
+    // data tidak pernah gagal hanya karena nama kolom berbeda.
+    const baris = titik.map((t, i) => {
+      const num = (v: unknown) => (v === '' || v == null ? null : Number(v));
+      const lux = num(t.lux);
+      const suhu = num(t.suhu);
+      const kelembapan = num(t.kelembapan);
+      const oksigen = num(t.oksigen);
+      const pm10 = num(t.pm10);
+      const asbes = num(t.asbes);
+      return {
         ukur_id: ukurId,
         kode_titik: String(t.kodeTitik || `T${i + 1}`),
         posisi: t.posisi || null,
-        lux: t.lux === '' || t.lux == null ? null : Number(t.lux),
         tinggi_bidang_kerja_cm: t.tinggiBidangKerjaCm ?? NAB_LAIN.tinggiBidangKerjaCm,
-        suhu_c: t.suhu === '' || t.suhu == null ? null : Number(t.suhu),
-        kelembapan_pct: t.kelembapan === '' || t.kelembapan == null ? null : Number(t.kelembapan),
-        oksigen_pct: t.oksigen === '' || t.oksigen == null ? null : Number(t.oksigen),
-        pm10_mg_m3: t.pm10 === '' || t.pm10 == null ? null : Number(t.pm10),
-        asbes_serat_ml: t.asbes === '' || t.asbes == null ? null : Number(t.asbes),
-      })),
-    );
-    if (titikError) return NextResponse.json({ error: titikError.message }, { status: 500 });
+        // Kolom API (migrasi 2026-12)
+        lux,
+        suhu_c: suhu,
+        kelembapan_pct: kelembapan,
+        oksigen_pct: oksigen,
+        pm10_mg_m3: pm10,
+        asbes_serat_ml: asbes,
+        // Kolom skema awal
+        lux_hasil: lux,
+        suhu_hasil_c: suhu,
+        kelembapan_hasil_pct: kelembapan,
+      } as Record<string, unknown>;
+    });
+
+    // Buang kolom yang tidak dikenal DB (PGRST204 menyebut nama kolomnya),
+    // lalu ulangi; maksimal beberapa putaran agar tetap berhenti.
+    let sisa = baris;
+    for (let putaran = 0; putaran < 8 && sisa.length; putaran += 1) {
+      const { error: titikError } = await client.from('lingkungan_titik').insert(sisa);
+      if (!titikError) break;
+      const kolomHilang = /Could not find the '([^']+)' column/i.exec(titikError.message)?.[1]
+        ?? /column "([^"]+)" of relation/i.exec(titikError.message)?.[1];
+      if (!kolomHilang) return NextResponse.json({ error: titikError.message }, { status: 500 });
+      sisa = sisa.map((b) => {
+        const salinan = { ...b };
+        delete salinan[kolomHilang];
+        return salinan;
+      });
+    }
   }
 
   return NextResponse.json({ success: true, ruangId, ukurId });

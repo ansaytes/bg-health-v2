@@ -115,7 +115,9 @@ export default function ProKawanDashboard() {
           </label>
           <label>
             <span>Kepatuhan</span>
-            <b style={{ fontSize: 11, color: '#00B894' }}>{ringkas.tingkatKepatuhan.toFixed(0)}%</b>
+            <b style={{ fontSize: 11, color: total > 0 ? '#00B894' : 'var(--muted-foreground)' }}>
+              {total > 0 ? `${ringkas.tingkatKepatuhan.toFixed(0)}%` : '-'}
+            </b>
           </label>
           <button type="button" onClick={() => void load()} disabled={loading} className="mcu-dashboard-refresh">
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
@@ -131,15 +133,21 @@ export default function ProKawanDashboard() {
             <div><h2>Komposisi Zona</h2><p>Peserta per zona risiko</p></div>
           </div>
           <div className="mcu-dashboard-chart">
-            <MCUChart
-              type="doughnut"
-              labels={['Zona Kuning', 'Zona Merah']}
-              values={[ringkas.byZona.Kuning, ringkas.byZona.Merah]}
-              colors={['#FFD400', '#FF2D2D']}
-              legendLabel="Peserta"
-              centerText={String(total)}
-              percentLabels
-            />
+            {total > 0 ? (
+              <MCUChart
+                type="doughnut"
+                labels={['Zona Kuning', 'Zona Merah']}
+                values={[ringkas.byZona.Kuning, ringkas.byZona.Merah]}
+                colors={['#FFD400', '#FF2D2D']}
+                legendLabel="Peserta"
+                centerText={String(total)}
+                percentLabels
+              />
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--muted-foreground)', fontSize: 11 }}>
+                Belum ada peserta ProKawan
+              </div>
+            )}
           </div>
         </div>
 
@@ -148,15 +156,21 @@ export default function ProKawanDashboard() {
             <div><h2>Jalur Pengendalian</h2><p>Per parameter pengendalian</p></div>
           </div>
           <div className="mcu-dashboard-chart">
-            <MCUChart
-              type="doughnut"
-              labels={jalurKeys.map((k) => JALUR_LABEL[k])}
-              values={jalurKeys.map((k) => ringkas.byJalur[k])}
-              colors={jalurKeys.map((k) => FONT_WARNA_JALUR[k])}
-              legendLabel="Peserta"
-              centerText={String(total)}
-              percentLabels
-            />
+            {total > 0 ? (
+              <MCUChart
+                type="doughnut"
+                labels={jalurKeys.map((k) => JALUR_LABEL[k])}
+                values={jalurKeys.map((k) => ringkas.byJalur[k])}
+                colors={jalurKeys.map((k) => FONT_WARNA_JALUR[k])}
+                legendLabel="Peserta"
+                centerText={String(total)}
+                percentLabels
+              />
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--muted-foreground)', fontSize: 11 }}>
+                Belum ada data jalur pengendalian
+              </div>
+            )}
           </div>
         </div>
 
@@ -204,16 +218,22 @@ export default function ProKawanDashboard() {
             <div><h2>Frekuensi Kontrol</h2><p>Paling ketat antar parameter</p></div>
           </div>
           <div className="mcu-dashboard-chart">
-            <MCUChart
-              type="doughnut"
-              labels={ringkas.byFrekuensi.map(([k]) => k)}
-              values={ringkas.byFrekuensi.map(([, v]) => v)}
-              colors={ringkas.byFrekuensi.map(([k]) =>
-                k.startsWith('1') ? '#FF2D2D' : k.startsWith('3') ? '#FFD400' : k.startsWith('6') ? '#3498DB' : '#778899')}
-              legendLabel="Peserta"
-              centerText={String(total)}
-              percentLabels
-            />
+            {total > 0 ? (
+              <MCUChart
+                type="doughnut"
+                labels={ringkas.byFrekuensi.map(([k]) => k)}
+                values={ringkas.byFrekuensi.map(([, v]) => v)}
+                colors={ringkas.byFrekuensi.map(([k]) =>
+                  k.startsWith('1') ? '#FF2D2D' : k.startsWith('3') ? '#FFD400' : k.startsWith('6') ? '#3498DB' : '#778899')}
+                legendLabel="Peserta"
+                centerText={String(total)}
+                percentLabels
+              />
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--muted-foreground)', fontSize: 11 }}>
+                Belum ada data frekuensi kontrol
+              </div>
+            )}
           </div>
         </div>
 

@@ -298,14 +298,16 @@ export default function DataKesehatanTable({ canEdit = false }: DataKesehatanTab
           <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
             {YEARS.map(y => (<option key={y} value={y}>{y}</option>))}
           </select>
-          <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
-            <DownloadButton
-              variant="compact"
-              filename="Data_Karyawan_Sakit"
-              title="Data Karyawan Sakit"
-              getData={tableDataForExport}
-            />
-          </div>
+          {canEdit && (
+            <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
+              <DownloadButton
+                variant="compact"
+                filename="Data_Karyawan_Sakit"
+                title="Data Karyawan Sakit"
+                getData={tableDataForExport}
+              />
+            </div>
+          )}
         </div>
 
         {/* Table */}

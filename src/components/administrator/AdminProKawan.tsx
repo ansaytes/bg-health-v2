@@ -140,9 +140,13 @@ export default function AdminProKawan() {
   useEffect(() => { void load(); }, [load]);
 
   const mcuFocusRequest = useMCUStore((s) => s.mcuFocusRequest);
+  const clearMcuFocus = useMCUStore((s) => s.clearMcuFocus);
   useEffect(() => {
     if (!mcuFocusRequest) return;
-    const query = (mcuFocusRequest.nikKaryawan || mcuFocusRequest.nama || '').trim();
+    if (mcuFocusRequest.sumber && mcuFocusRequest.sumber !== 'kontrol-prokawan') return;
+    const rawNik = (mcuFocusRequest.nikKaryawan || '').trim();
+    const nikTerbaca = rawNik && !/^[a-f0-9]{64}$/i.test(rawNik) ? rawNik : '';
+    const query = (nikTerbaca || mcuFocusRequest.nama || '').trim();
     if (query) {
       setSearch(query);
       setFilterZona('semua');
@@ -155,9 +159,12 @@ export default function AdminProKawan() {
       if (match) {
         setSelectedNik(match.nik);
         setMobileShowDetail(true);
+        clearMcuFocus();
+      } else if (peserta.length > 0) {
+        clearMcuFocus();
       }
     }
-  }, [mcuFocusRequest?.requestId, peserta]);
+  }, [mcuFocusRequest, peserta, clearMcuFocus]);
 
   const sites = useMemo(
     () => [...new Set(peserta.map((p) => p.site).filter(Boolean))].sort(),
@@ -395,8 +402,8 @@ export default function AdminProKawan() {
       )}
       {!tabelSiap && (
         <div style={{ padding: '8px 12px', borderRadius: 8, background: 'rgba(255,196,0,0.10)', border: '1px solid rgba(255,196,0,0.4)', color: '#9a6b00', fontSize: 11.5, flexShrink: 0 }}>
-          Tabel <b>followups_prokawan</b> belum dibuat : jadwal kontrol masih dihitung dari MCU terakhir. Jalankan migration
-          <code style={{ marginLeft: 4 }}>20261029_followups_prokawan.sql</code>.
+          Data jadwal kontrol ProKawan belum tersedia. Jadwal kontrol untuk sementara dihitung dari MCU terakhir.
+          Hubungi administrator untuk melengkapinya.
         </div>
       )}
 
@@ -693,10 +700,12 @@ function KontrolForm({ peserta, row, defaultJadwal, saving, onSave }: {
   const [jadwal, setJadwal] = useState((row?.jadwal_tanggal ?? defaultJadwal ?? '').slice(0, 10));
   const [aktual, setAktual] = useState((row?.aktual_tanggal ?? '').slice(0, 10));
   const [evidence, setEvidence] = useState(row?.evidence_url ?? '');
-  const [catatan, setCatatan] = useState(row?.catatan ?? '');
+  const catatanAwal = /^Jadwal otomatis STD\/006/i.test((row?.catatan ?? '').trim()) ? '' : (row?.catatan ?? '');
+  const [catatan, setCatatan] = useState(catatanAwal);
   const [hasil, setHasil] = useState<'MEMBAIK' | 'STABIL' | 'MEMBURUK' | 'BELUM'>(row?.hasil ?? 'BELUM');
 
   const label = 'text-[10px] font-semibold text-muted-foreground';
+  const inputCls = 'h-8 rounded-lg text-xs';
 
   return (
     <div className="card" style={{ padding: '10px 12px', flexShrink: 0 }}>
@@ -710,25 +719,25 @@ function KontrolForm({ peserta, row, defaultJadwal, saving, onSave }: {
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
         <label className="flex flex-col gap-1">
           <span className={label}>Jadwal tanggal kontrol</span>
-          <Input type="date" value={jadwal} onChange={(e) => setJadwal(e.target.value)} className="h-9 rounded-lg text-sm" />
+          <Input type="date" value={jadwal} onChange={(e) => setJadwal(e.target.value)} className={inputCls} />
         </label>
         <label className="flex flex-col gap-1">
           <span className={label}>Aktual tanggal periksa</span>
-          <Input type="date" value={aktual} onChange={(e) => setAktual(e.target.value)} className="h-9 rounded-lg text-sm" />
+          <Input type="date" value={aktual} onChange={(e) => setAktual(e.target.value)} className={inputCls} />
         </label>
         <label className="flex flex-col gap-1">
           <span className={label}>Hasil kontrol</span>
-          <select value={hasil} onChange={(e) => setHasil(e.target.value as 'MEMBAIK' | 'STABIL' | 'MEMBURUK' | 'BELUM')} className="h-9 rounded-lg border-input bg-background px-2 text-sm">
+          <select value={hasil} onChange={(e) => setHasil(e.target.value as 'MEMBAIK' | 'STABIL' | 'MEMBURUK' | 'BELUM')} className="h-8 rounded-lg border border-input bg-background px-2 text-xs">
             {Object.entries(HASIL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1">
           <span className={label}>Evidence dokter (link)</span>
-          <Input value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="https://… surat/resume dokter" className="h-9 rounded-lg text-sm" />
+          <Input value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="https://… surat/resume dokter" className={inputCls} />
         </label>
         <label className="flex flex-col gap-1 sm:col-span-4">
           <span className={label}>Catatan dokter / paramedis</span>
-          <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Ringkasan hasil pemeriksaan, saran kontrol berikutnya" className="h-9 rounded-lg text-sm" />
+          <Input value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Ringkasan hasil pemeriksaan, saran kontrol berikutnya" className={inputCls} />
         </label>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, gap: 8 }}>
@@ -819,8 +828,7 @@ function RiwayatZona({ nik, versi }: { nik: string; versi: string }) {
 
       {!tersedia && (
         <p style={{ fontSize: 10, color: '#9a6b00', margin: 0 }}>
-          Tabel <b>zona_histori</b> belum ada. Jalankan migration
-          <code style={{ marginLeft: 3 }}>20261028_prokawan_nilai_kontrol.sql</code>.
+          Data riwayat perubahan zona belum tersedia. Hubungi administrator untuk melengkapinya.
         </p>
       )}
 

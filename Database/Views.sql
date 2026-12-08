@@ -435,3 +435,45 @@ FROM public.hc_area a
 LEFT JOIN titik_agregat t ON t.area_id = a.id;
 
 -- =============================================================================
+
+
+-- === Digabungkan dari Migration_2026_12_Audit_Closure.sql ===
+CREATE OR REPLACE VIEW public.v_kelaikan_kerja AS
+SELECT 'mcu' AS sumber, id::text AS id, site, tgl_mcu AS tanggal,
+       CASE
+         WHEN lower(btrim(coalesce(kes_vendor, ''))) LIKE '%unfit%'
+           THEN 'CURRENTLY_UNFIT'
+         WHEN lower(btrim(coalesce(kes_vendor, ''))) LIKE '%fit with%'
+           THEN 'FIT_WITH_NOTE'
+         WHEN lower(btrim(coalesce(kes_vendor, ''))) LIKE '%fit%'
+           THEN 'FIT'
+         ELSE 'BELUM_DINILAI'
+       END AS kelaikan_kerja
+FROM public.mcu_records
+UNION ALL
+SELECT 'pak', id_register, jobsite_nama, diagnosis_tegak_tgl::date,
+       COALESCE(NULLIF(kelaikan_kerja, ''), 'BELUM_DINILAI')
+FROM public.pak_cases
+UNION ALL
+SELECT 'sakit', r.id::text, e.site, r.tanggal_penilaian, r.status_kelayakan
+FROM public.sakit_rekomendasi r
+JOIN public.sakit_episode e ON e.id = r.episode_id;
+
+CREATE OR REPLACE VIEW public.v_gizi_kecukupan AS
+SELECT
+    g.id,
+    g.site,
+    g.tanggal,
+    g.vendor,
+    g.nama_kantin,
+    COALESCE((g.ringkasan->>'persenSkor')::numeric, 0) AS persen_skor,
+    COALESCE((g.ringkasan->>'statusLaik'), 'tidak_laik') AS status_laik,
+    (g.kalori_sarapan + g.kalori_siang + g.kalori_malam) AS kalori_menu_total,
+    g.konsumsi_aktual_kkal,
+    CASE
+      WHEN g.konsumsi_aktual_kkal IS NULL THEN 'belum_terukur'
+      WHEN g.konsumsi_aktual_kkal >= (g.kalori_sarapan + g.kalori_siang + g.kalori_malam) * 0.9 THEN 'mencukupi'
+      WHEN g.konsumsi_aktual_kkal >= (g.kalori_sarapan + g.kalori_siang + g.kalori_malam) * 0.7 THEN 'kurang'
+      ELSE 'defisit'
+    END AS status_kecukupan
+FROM public.gizi_inspeksi_jasaboga g;

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Administrator > Higiene Industri > Form Inspeksi Higiene & Sanitasi
 //
@@ -21,9 +21,10 @@ interface Ringkasan {
   total: number;
   sesuai: number;
   tidakSesuai: number;
+  na?: number;
   belumDinilai: number;
   persenSesuai: number;
-  perKategori: Record<string, { sesuai: number; tidakSesuai: number; belumDinilai: number }>;
+  perKategori: Record<string, { sesuai: number; tidakSesuai: number; na?: number; belumDinilai: number }>;
 }
 
 interface HasilItem {
@@ -31,9 +32,10 @@ interface HasilItem {
   label: string;
   kategori: KategoriInspeksi;
   nilai: NilaiItem;
-  status: 'sesuai' | 'tidak_sesuai' | 'belum_dinilai';
+  status: 'sesuai' | 'tidak_sesuai' | 'na' | 'belum_dinilai';
   keterangan: string;
   sumber: string;
+  acuan?: string;
 }
 
 export default function InspeksiSanitasi() {
@@ -48,6 +50,13 @@ export default function InspeksiSanitasi() {
   const [ringkasan, setRingkasan] = useState<Ringkasan | null>(null);
   const [loading, setLoading] = useState(false);
   const [menyimpan, setMenyimpan] = useState(false);
+
+  // Pekerja PER SATU WAKTU KERJA (satu shift). Permenaker 5/2018 Pasal 34
+  // menakar rasio toilet terhadap pemakai pada waktu bersamaan; pada site
+  // bershift, total pekerja bisa dua kali lipat jumlah pemakai fasilitas.
+  const [priaSatuWaktu, setPriaSatuWaktu] = useState('');
+  const [wanitaSatuWaktu, setWanitaSatuWaktu] = useState('');
+  const [kategoriSite, setKategoriSite] = useState<'kantor' | 'operasional'>('kantor');
 
   const perKategori = useMemo(() => {
     const map = new Map<KategoriInspeksi, typeof ITEM_INSPEKSI>();
@@ -64,7 +73,15 @@ export default function InspeksiSanitasi() {
     try {
       const r = await authFetch('/api/sanitasi', {
         method: 'POST',
-        body: JSON.stringify({ site, tanggal, inspektur: namaInspektur, nilai }),
+        body: JSON.stringify({
+          site,
+          tanggal,
+          inspektur: namaInspektur,
+          nilai,
+          kategori_site: kategoriSite,
+          jumlah_pekerja_pria_satu_waktu: priaSatuWaktu === '' ? null : Number(priaSatuWaktu),
+          jumlah_pekerja_wanita_satu_waktu: wanitaSatuWaktu === '' ? null : Number(wanitaSatuWaktu),
+        }),
       });
       setRingkasan(r.ringkasan as Ringkasan);
       setHasil(r.items as HasilItem[]);
@@ -83,7 +100,7 @@ export default function InspeksiSanitasi() {
   const jumlahTerisi = Object.values(nilai).filter((v) => v !== null && v !== undefined).length;
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         {/* Header Title */}
         <div style={{ marginBottom: 8 }}>
@@ -133,19 +150,57 @@ export default function InspeksiSanitasi() {
             </div>
           </div>
 
+          {/* Pekerja per satu waktu kerja â€” dasar rasio toilet Pasal 34 */}
+          <div style={{ ...grid4, marginTop: 10 }}>
+            <Field label="Pekerja Pria / Shift" hint="(satu waktu kerja)">
+              <input
+                type="number"
+                min={0}
+                className="admin-input"
+                style={smallInput}
+                value={priaSatuWaktu}
+                onChange={(e) => setPriaSatuWaktu(e.target.value)}
+                placeholder="Kosongkan = total pekerja"
+              />
+            </Field>
+            <Field label="Pekerja Wanita / Shift" hint="(satu waktu kerja)">
+              <input
+                type="number"
+                min={0}
+                className="admin-input"
+                style={smallInput}
+                value={wanitaSatuWaktu}
+                onChange={(e) => setWanitaSatuWaktu(e.target.value)}
+                placeholder="Kosongkan = total pekerja"
+              />
+            </Field>
+            <Field label="Kategori Lokasi" hint="(acuan fasilitas)">
+              <select
+                className="admin-input"
+                style={smallInput}
+                value={kategoriSite}
+                onChange={(e) => setKategoriSite(e.target.value as 'kantor' | 'operasional')}
+              >
+                <option value="kantor">Kantor (Permenkes 48/2016)</option>
+                <option value="operasional">Operasional / Tambang (Permenaker 5/2018)</option>
+              </select>
+            </Field>
+          </div>
+
           {/* Ringkasan Skor Kepatuhan */}
           {ringkasan && (
             <div style={{ marginTop: 14, padding: '10px 14px', borderRadius: 8, background: 'var(--muted)', display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap', fontSize: 12 }}>
               <span>Tingkat Kepatuhan: <b style={{ fontSize: 14, color: ringkasan.persenSesuai >= 85 ? '#00B894' : '#FF2D2D' }}>{ringkasan.persenSesuai.toFixed(1)}%</b></span>
               <span>Sesuai: <b style={{ color: '#00B894' }}>{ringkasan.sesuai}</b></span>
               <span>Tidak Sesuai: <b style={{ color: ringkasan.tidakSesuai ? '#FF2D2D' : 'inherit' }}>{ringkasan.tidakSesuai}</b></span>
+              {ringkasan.na ? <span>N/A: <b style={{ color: 'var(--muted-foreground)' }}>{ringkasan.na}</b></span> : null}
               <span>Belum Dinilai: <b style={{ color: ringkasan.belumDinilai ? '#FF7A00' : 'inherit' }}>{ringkasan.belumDinilai}</b></span>
             </div>
           )}
 
           <div style={{ marginTop: 10, fontSize: 11, color: 'var(--muted-foreground)', display: 'flex', gap: 5, alignItems: 'center' }}>
             <AlertTriangle size={12} color="#FF7A00" />
-            <span>Item yang tidak diisi berstatus <b>Belum Dinilai</b> (tidak otomatis dianggap patuh). Gunakan tombol panah di kanan layar untuk melihat riwayat inspeksi sebelumnya.</span>
+            <span>Item yang tidak diisi berstatus <b>Belum Dinilai</b> (tidak otomatis dianggap patuh). Pilih <b>Tidak Ada</b> untuk fasilitas yang wajib ada namun absen, atau <b>N/A</b> untuk yang memang tidak berlaku di lokasi ini â€” N/A tidak menurunkan skor. Gunakan tombol panah di kanan layar untuk melihat riwayat inspeksi sebelumnya.</span>
           </div>
         </Section>
 
@@ -158,8 +213,8 @@ export default function InspeksiSanitasi() {
                 <span>{items.length} parameter checklist wajib</span>
                 {kat && (
                   <div style={{ display: 'flex', gap: 10, fontWeight: 600 }}>
-                    <span style={{ color: '#00B894' }}>✓ {kat.sesuai} Sesuai</span>
-                    <span style={{ color: '#FF2D2D' }}>✗ {kat.tidakSesuai} Tidak Sesuai</span>
+                    <span style={{ color: '#00B894' }}>âœ“ {kat.sesuai} Sesuai</span>
+                    <span style={{ color: '#FF2D2D' }}>âœ— {kat.tidakSesuai} Tidak Sesuai</span>
                     <span style={{ color: 'var(--muted-foreground)' }}>? {kat.belumDinilai} Belum</span>
                   </div>
                 )}
@@ -170,6 +225,7 @@ export default function InspeksiSanitasi() {
                   const hasilItem = hasil?.find((h) => h.key === it.key);
                   const isViolation = hasilItem?.status === 'tidak_sesuai';
                   const isOk = hasilItem?.status === 'sesuai';
+                  const isNa = hasilItem?.status === 'na';
 
                   return (
                     <div
@@ -177,8 +233,8 @@ export default function InspeksiSanitasi() {
                       style={{
                         padding: '8px 10px',
                         borderRadius: 7,
-                        border: `1px solid ${isViolation ? '#FF2D2D' : isOk ? '#00B894' : 'var(--border)'}`,
-                        background: isViolation ? 'rgba(255,45,45,0.03)' : isOk ? 'rgba(0,184,148,0.03)' : 'var(--background)',
+                        border: `1px solid ${isViolation ? '#FF2D2D' : isOk ? '#00B894' : isNa ? '#778899' : 'var(--border)'}`,
+                        background: isViolation ? 'rgba(255,45,45,0.03)' : isOk ? 'rgba(0,184,148,0.03)' : isNa ? 'rgba(119,136,153,0.06)' : 'var(--background)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 6,
@@ -191,6 +247,7 @@ export default function InspeksiSanitasi() {
                         </span>
                         {isOk && <CheckCircle2 size={13} color="#00B894" style={{ flexShrink: 0 }} />}
                         {isViolation && <XCircle size={13} color="#FF2D2D" style={{ flexShrink: 0 }} />}
+                        {isNa && <span style={{ fontSize: 9.5, fontWeight: 700, color: '#778899', flexShrink: 0 }}>N/A</span>}
                       </div>
 
                       {it.tipe === 'hitung' ? (
@@ -213,7 +270,8 @@ export default function InspeksiSanitasi() {
                           <option value="">- Belum Dinilai -</option>
                           <option value="SESUAI">Sesuai</option>
                           <option value="TIDAK_SESUAI">Tidak Sesuai</option>
-                          <option value="TIDAK_ADA">Tidak Ada / N/A</option>
+                          <option value="TIDAK_ADA">Tidak Ada (wajib ada)</option>
+                          <option value="NA">N/A (tidak berlaku)</option>
                         </select>
                       )}
 

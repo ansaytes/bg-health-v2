@@ -35,7 +35,8 @@ const FORM_FIELDS = [
   { id: 'kategori', label: 'Kategori Kunjungan', type: 'select', options: ['Umum', 'Kecelakaan Kerja', 'Penyakit Akibat Kerja'], defaultValue: 'Umum' },
   { id: 'absen', label: 'Surat Izin / Absen', type: 'select', options: ['Tidak', 'Ya'], defaultValue: 'Tidak' },
   { id: 'rujukRS', label: 'Rujuk RS', type: 'select', options: ['Tidak', 'Ya'], required: true, defaultValue: 'Tidak' },
-  { id: 'namaRS', label: 'Nama RS (jika dirujuk)', type: 'text', placeholder: 'Nama rumah sakit rujukan' },
+  { id: 'namaRS', label: 'Nama RS Rujukan', type: 'text', placeholder: 'Nama rumah sakit rujukan' },
+  { id: 'jenisRujukan', label: 'Jenis Rujukan RS', type: 'select', options: ['Rujukan Biasa', 'Evakuasi Darurat (MEDEVAC)'], defaultValue: 'Rujukan Biasa' },
   { id: 'catatan', label: 'Keluhan Klinis & Anamnesis', type: 'textarea', placeholder: 'Keluhan utama pasien, riwayat penyakit sekarang, atau anamnesis lainnya...' },
 ];
 
@@ -45,6 +46,7 @@ export default function KunjunganBerobatForm() {
     kategori: 'Umum',
     absen: 'Tidak',
     rujukRS: 'Tidak',
+    jenisRujukan: 'Rujukan Biasa',
   });
   const [isManualIdentity, setIsManualIdentity] = useState(false);
   const [diagnoses, setDiagnoses] = useState([{ id: Date.now().toString(), text: '' }]);
@@ -309,7 +311,7 @@ export default function KunjunganBerobatForm() {
       if (vital.sistolik && vital.diastolik) tandaVitalParts.push(`TD: ${vital.sistolik}/${vital.diastolik} mmHg`);
       else if (vital.sistolik) tandaVitalParts.push(`TD: ${vital.sistolik} mmHg`);
       if (vital.nadi) tandaVitalParts.push(`HR: ${vital.nadi} x/m`);
-      if (vital.suhu) tandaVitalParts.push(`Suhu: ${vital.suhu}°C`);
+      if (vital.suhu) tandaVitalParts.push(`Suhu: ${vital.suhu}Â°C`);
       if (vital.rr) tandaVitalParts.push(`RR: ${vital.rr} x/m`);
       if (vital.spo2) tandaVitalParts.push(`SpO2: ${vital.spo2}%`);
 
@@ -341,6 +343,7 @@ export default function KunjunganBerobatForm() {
           jenis_obat: JSON.stringify(medications.filter(m => m.nama).map(({ nama, aturan, jumlah, satuan }) => ({ nama, aturan, jumlah, satuan }))),
           absen: form.absen === 'Ya',
           rujuk_rs: form.rujukRS === 'Ya',
+          is_medevac: form.rujukRS === 'Ya' && form.jenisRujukan === 'Evakuasi Darurat (MEDEVAC)',
           kategori: form.kategori,
           nama_rs: form.namaRS || null,
           keluhan: finalKeluhan || null,
@@ -359,8 +362,8 @@ export default function KunjunganBerobatForm() {
       }
 
 //  TINDAK LANJUT OTOMATIS
-      // Surat izin/absen atau rujukan → episode Monitoring Karyawan Sakit.
-      // Kategori Penyakit Akibat Kerja → kasus baru di Register PAK.
+      // Surat izin/absen atau rujukan â†’ episode Monitoring Karyawan Sakit.
+      // Kategori Penyakit Akibat Kerja â†’ kasus baru di Register PAK.
       // Kegagalan integrasi TIDAK menggagalkan penyimpanan kunjungan; hasilnya
       // dilaporkan di pesan sukses agar terlihat jelas.
       try {
@@ -424,7 +427,7 @@ export default function KunjunganBerobatForm() {
   };
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', width: '94%', margin: '0 auto' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', width: '100%' }}>
       {/* Datalist Master Dosis / Aturan Pakai (Tabel dosis_obat) */}
       <datalist id="master-dosis-list">
         {masterDosis.map((dosis) => (
@@ -468,6 +471,7 @@ export default function KunjunganBerobatForm() {
             </div>
             <div className="kunjungan-form-grid">
               {FORM_FIELDS.map((field) => {
+                if ((field.id === 'namaRS' || field.id === 'jenisRujukan') && form.rujukRS !== 'Ya') return null;
                 const isFullWidth = field.type === 'textarea';
 
                 // NIK field with employee lookup and manual toggle
@@ -608,7 +612,7 @@ export default function KunjunganBerobatForm() {
                         placeholder={field.placeholder}
                         rows={3}
                         className="admin-input"
-                        style={{ height: 'auto', resize: 'vertical', padding: '10px 12px', lineHeight: 1.5 }}
+                        style={{ width: '100%', maxWidth: '100%', height: 'auto', minHeight: 86, resize: 'both', padding: '10px 12px', lineHeight: 1.5 }}
                       />
                     ) : field.type === 'select' ? (
                       <select
@@ -678,7 +682,7 @@ export default function KunjunganBerobatForm() {
               })}
             </div>
 
-            {/* ─── TANDA VITAL & PEMERIKSAAN FISIK ─── */}
+            {/* â”€â”€â”€ TANDA VITAL & PEMERIKSAAN FISIK â”€â”€â”€ */}
             <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 8, background: 'var(--muted)', border: '1px solid var(--border)' }}>
               <div style={{ marginBottom: 8 }}>
                 <h4 style={{ fontWeight: 700, fontSize: 12, margin: 0, color: 'var(--foreground)' }}>Tanda Vital &amp; Pemeriksaan Fisik</h4>
@@ -728,7 +732,7 @@ export default function KunjunganBerobatForm() {
                 {/* Suhu Tubuh */}
                 <div>
                   <label className="admin-label" style={{ fontSize: 10, marginBottom: 2 }}>
-                    Suhu Tubuh <span style={{ color: 'var(--muted-foreground)' }}>(°C)</span>
+                    Suhu Tubuh <span style={{ color: 'var(--muted-foreground)' }}>(Â°C)</span>
                   </label>
                   <input
                     type="number"
@@ -778,7 +782,7 @@ export default function KunjunganBerobatForm() {
                   <span>Riwayat Alergi <span style={{ color: 'var(--muted-foreground)', fontWeight: 'normal' }}>(Obat / Makanan / Zat Lain)</span></span>
                   {detectedAllergy && (
                     <span style={{ color: '#ef4444', fontWeight: 700, fontSize: 10 }}>
-                      ⚠️ Terdeteksi di riwayat: {detectedAllergy}
+                      âš ï¸ Terdeteksi di riwayat: {detectedAllergy}
                     </span>
                   )}
                 </label>
@@ -793,7 +797,7 @@ export default function KunjunganBerobatForm() {
               </div>
             </div>
 
-            {/* ─── DAFTAR DIAGNOSA DENGAN MASTER TABLE 'diagnosa' ─── */}
+            {/* â”€â”€â”€ DAFTAR DIAGNOSA DENGAN MASTER TABLE 'diagnosa' â”€â”€â”€ */}
             <div style={{ marginTop: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <div>
@@ -900,7 +904,7 @@ export default function KunjunganBerobatForm() {
                             gap: 4,
                           }}
                         >
-                          ➕ Simpan "{diag.text}" ke Master Diagnosa (Database)
+                          âž• Simpan "{diag.text}" ke Master Diagnosa (Database)
                         </button>
                       </div>
                     )}
@@ -909,7 +913,7 @@ export default function KunjunganBerobatForm() {
               })}
             </div>
 
-            {/* ─── RESEP & OBAT TERHUBUNG KE INVENTORY & DOSIS MASTER ─── */}
+            {/* â”€â”€â”€ RESEP & OBAT TERHUBUNG KE INVENTORY & DOSIS MASTER â”€â”€â”€ */}
             <div style={{ marginTop: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <div>
@@ -946,10 +950,12 @@ export default function KunjunganBerobatForm() {
                       gap: 8,
                     }}
                   >
-                    {/* Baris 1: Nomor + Nama Obat / BHP (lebar penuh agar dropdown jelas) + Tombol Hapus */}
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted-foreground)', flexShrink: 0 }}>{index + 1}.</span>
-                      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+                    {/* Baris tunggal responsif: Nomor + Nama Obat + Dosis + Jumlah + Satuan + Hapus */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted-foreground)', height: 34, display: 'inline-flex', alignItems: 'center', minWidth: 18, flexShrink: 0 }}>
+                        {index + 1}.
+                      </span>
+                      <div style={{ flex: '2.6 1 200px', minWidth: 0, position: 'relative' }}>
                         <label style={{ display: 'block', fontSize: 10, fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: 3 }}>
                           Nama Obat / BHP (Tabel Inventory)
                         </label>
@@ -1016,22 +1022,7 @@ export default function KunjunganBerobatForm() {
                           </div>
                         )}
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemoveMedication(med.id)}
-                        className="text-red-500 hover:text-red-600"
-                        style={{ alignSelf: 'flex-end', flexShrink: 0 }}
-                        title="Hapus item obat"
-                      >
-                        <Trash2 size={16} />
-                      </Button>
-                    </div>
-
-                    {/* Baris 2: Dosis, Jumlah, Satuan dalam grid responsif */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 130px), 1fr))', gap: 8 }}>
-                      <div>
+                      <div style={{ flex: '1.1 1 115px', minWidth: 0 }}>
                         <label style={{ display: 'block', fontSize: 10, fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: 3 }}>
                           Dosis / Aturan Pakai
                         </label>
@@ -1044,7 +1035,7 @@ export default function KunjunganBerobatForm() {
                           className="admin-input"
                         />
                       </div>
-                      <div>
+                      <div style={{ flex: '0.5 1 68px', minWidth: 0 }}>
                         <label style={{ display: 'block', fontSize: 10, fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: 3 }}>
                           Jumlah
                         </label>
@@ -1056,7 +1047,7 @@ export default function KunjunganBerobatForm() {
                           className="admin-input"
                         />
                       </div>
-                      <div>
+                      <div style={{ flex: '0.85 1 105px', minWidth: 0 }}>
                         <label style={{ display: 'block', fontSize: 10, fontWeight: 600, color: 'var(--muted-foreground)', marginBottom: 3 }}>
                           Satuan (Auto)
                         </label>
@@ -1070,6 +1061,17 @@ export default function KunjunganBerobatForm() {
                           ))}
                         </select>
                       </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveMedication(med.id)}
+                        className="text-red-500 hover:text-red-600"
+                        style={{ flexShrink: 0, height: 34 }}
+                        title="Hapus item obat"
+                      >
+                        <Trash2 size={16} />
+                      </Button>
                     </div>
 
                     {/* Tombol Simpan ke Master Dosis jika dosis belum ada di database */}
@@ -1092,7 +1094,7 @@ export default function KunjunganBerobatForm() {
                             gap: 4,
                           }}
                         >
-                          ➕ Simpan "{med.aturan}" ke master dosis
+                          âž• Simpan "{med.aturan}" ke master dosis
                         </button>
                       </div>
                     )}
@@ -1138,7 +1140,7 @@ export default function KunjunganBerobatForm() {
         </form>
       </div>
 
-      {/* ─── POP-UP RIWAYAT KUNJUNGAN PASIEN ─── */}
+      {/* â”€â”€â”€ POP-UP RIWAYAT KUNJUNGAN PASIEN â”€â”€â”€ */}
       <Dialog open={showRiwayatModal} onOpenChange={setShowRiwayatModal}>
         <DialogContent className="sm:max-w-3xl" style={{ maxHeight: '85vh', overflowY: 'auto' }}>
           <DialogHeader>
@@ -1169,7 +1171,7 @@ export default function KunjunganBerobatForm() {
               fontSize: 12,
               fontWeight: 600,
             }}>
-              ⚠️ PERINGATAN ALERGI PASIEN: {detectedAllergy}
+              âš ï¸ PERINGATAN ALERGI PASIEN: {detectedAllergy}
             </div>
           )}
 
@@ -1214,7 +1216,7 @@ export default function KunjunganBerobatForm() {
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, borderBottom: '1px solid var(--border)', paddingBottom: 6 }}>
                       <strong style={{ color: 'var(--brand-primary, #ff4d00)' }}>{item.tanggal}</strong>
-                      <span style={{ color: 'var(--muted-foreground)' }}>{item.jobsite || '-'} · Kategori: {item.kategori || 'Umum'}</span>
+                      <span style={{ color: 'var(--muted-foreground)' }}>{item.jobsite || '-'} Â· Kategori: {item.kategori || 'Umum'}</span>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                       <div>

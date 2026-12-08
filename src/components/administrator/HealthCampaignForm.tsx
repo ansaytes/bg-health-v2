@@ -218,7 +218,7 @@ export default function HealthCampaignForm() {
                 </div>
                 {imageUrl && (
                   <div style={{ marginTop: 8, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--muted)', maxWidth: 400, aspectRatio: '4 / 3', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    { }
                     <img src={imageUrl} alt="Preview" width={400} height={300} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} onError={(e) => { const img = e.target as HTMLImageElement; img.style.display = 'none'; const parent = img.parentElement; if (parent) parent.innerHTML = '<div style=\"text-align:center;color:var(--muted-foreground);font-size:11px;padding:20px\">Gambar gagal dimuat. Periksa URL atau pastikan akses publik.</div>'; }} />
                   </div>
                 )}
@@ -250,7 +250,7 @@ export default function HealthCampaignForm() {
               <div className={`health-campaign-row${c.image_url ? ' has-image' : ''}`}>
                 {c.image_url && (
                   <div className="health-campaign-image" style={{ width: 80, height: 80, borderRadius: 8, overflow: 'hidden', flexShrink: 0, border: '1px solid var(--border)', background: 'var(--muted)' }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    { }
                     <img src={normalizeImageUrl(c.image_url) || c.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { const img = e.target as HTMLImageElement; const parent = img.parentElement; if (parent) { parent.style.background = 'var(--muted)'; parent.innerHTML = '<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"var(--muted-foreground)\" strokeWidth=\"1.5\" style=\"margin:28px auto\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /><circle cx=\"8.5\" cy=\"8.5\" r=\"1.5\" /><polyline points=\"21 15 16 10 5 21\" /></svg>'; } }} />
                   </div>
                 )}

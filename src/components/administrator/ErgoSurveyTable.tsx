@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 // Halaman Administrator > Ergonomi (panel "Data Survei & PICA"): persetujuan, rekomendasi/PICA, verifikasi efektivitas.
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { authFetch } from '@/lib/api-client';
@@ -62,11 +62,11 @@ export default function ErgoSurveyTable() {
   const t = new Date().toISOString().slice(0, 10);
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         <div style={{ marginBottom: 8 }}>
           <h1 className="admin-form-title">Data Survei Ergonomi & PICA</h1>
-          <p className="admin-form-subtitle">Persetujuan dilakukan oleh QSHE Manager / PJO (role Manager) pada menu Dashboard → Persetujuan Ergonomi. Klasifikasi sedang ke atas wajib ditindaklanjuti lewat PICA; verifikasi efektivitas maksimal 30 hari kerja sejak laporan disetujui.</p>
+          <p className="admin-form-subtitle">Daftar hasil survei ergonomi; skor sedang ke atas wajib ditindaklanjuti melalui PICA.</p>
         </div>
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
         <div className="kunjungan-filter-bar" style={{ marginBottom: 12 }}>
@@ -87,7 +87,7 @@ export default function ErgoSurveyTable() {
                     <td style={tdStyle}>{s.site}<div style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>{s.area_kerja}</div></td>
                     <td style={tdStyle}>{s.aktivitas}<div style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>{s.pekerja_diamati}</div></td>
                     <td style={tdStyle}><b>{s.skor_akhir}</b></td>
-                    <td style={tdStyle}><Chip text={String(s.klasifikasi).replace('_', ' ')} color={KLAS_COLOR[s.klasifikasi as Klasifikasi]} />{s.batas_tindak_hari_kerja && <div style={{ fontSize: 10 }}>≤ {s.batas_tindak_hari_kerja} hari kerja</div>}</td>
+                    <td style={tdStyle}><Chip text={String(s.klasifikasi).replace('_', ' ')} color={KLAS_COLOR[s.klasifikasi as Klasifikasi]} />{s.batas_tindak_hari_kerja && <div style={{ fontSize: 10 }}>â‰¤ {s.batas_tindak_hari_kerja} hari kerja</div>}</td>
                     <td style={tdStyle}>{s.sah ? 'Ya' : <Chip text="TIDAK" color="#E63946" />}</td>
                     <td style={tdStyle}><Chip text={STATUS[s.status].t} color={STATUS[s.status].c} />
                       {s.status === 'DISETUJUI' && <div style={{ fontSize: 10, marginTop: 2 }}>{s.disetujui_oleh}{s.disetujui_jabatan ? ` : ${s.disetujui_jabatan}` : ''}<br />{fmtDate(s.tgl_disetujui)}</div>}

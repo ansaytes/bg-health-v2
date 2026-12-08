@@ -7,9 +7,9 @@ import { AUTO_INTERPRETATION_FIELDS } from './clinical-classification';
 import type { SuratPengantarDraft } from './surat-pengantar';
 
 export type PageTab = 'home' | 'dashboard' | 'data-entry' | 'administrator';
-export type DashSidebar = 'statistik' | 'monitoring' | 'tindak-lanjut' | 'kunjungan' | 'layanan-kuratif' | 'inventory-dashboard' | 'hearing-dashboard' | 'ergonomi-dashboard' | 'mental-health-dashboard' | 'pemetaan-psikologis' | 'higiene-industri' | 'persetujuan-ergonomi' | 'prokawan-dashboard' | 'spip' | 'inspeksi-dashboard' | 'gizi-kerja-dashboard' | 'sanitasi-dashboard';
-export type AdminSidebar = 'lagging-indicator' | 'review-mcu' | 'input-jadwal-mcu' | 'kunjungan-admin' | 'health-campaign' | 'kelola-pengguna' | 'hearing-conservation' | 'ergonomi' | 'layanan-kuratif-admin' | 'higiene-industri-admin' | 'hra-admin' | 'gizi-kerja-admin' | 'pak-register' | 'prokawan-admin' | 'karyawan-sakit' | 'sarana-klinik' | 'inspeksi-sanitasi' | 'checklist-fasilitas' | 'program-inspeksi' | 'pica' | 'checklist-p3k' | 'checklist-ambulans' | 'checklist-ergonomi' | 'pengaturan';
-export type DataEntrySidebar = 'gangguan-tidur' | 'kesehatan-mental' | 'psikologi-lingkungan' | 'input-jadwal-mcu' | 'surat-pengantar' | 'persetujuan-ergonomi' | 'persetujuan-inspeksi';
+export type DashSidebar = 'statistik' | 'monitoring' | 'tindak-lanjut' | 'kunjungan' | 'layanan-kuratif' | 'inventory-dashboard' | 'hearing-dashboard' | 'ergonomi-dashboard' | 'mental-health-dashboard' | 'pemetaan-psikologis' | 'higiene-industri' | 'persetujuan-ergonomi' | 'prokawan-dashboard' | 'spip' | 'inspeksi-dashboard' | 'gizi-kerja-dashboard' | 'sanitasi-dashboard' | 'sku-dashboard' | 'evaluasi-pengendalian-dashboard' | 'isbb-dashboard' | 'getaran-dashboard' | 'kimia-dashboard' | 'fit-to-work-dashboard' | 'medevac-dashboard';
+export type AdminSidebar = 'lagging-indicator' | 'review-mcu' | 'input-jadwal-mcu' | 'kunjungan-admin' | 'health-campaign' | 'kelola-pengguna' | 'hearing-conservation' | 'ergonomi' | 'layanan-kuratif-admin' | 'higiene-industri-admin' | 'hra-admin' | 'gizi-kerja-admin' | 'sku-admin' | 'evaluasi-pengendalian' | 'pak-register' | 'prokawan-admin' | 'karyawan-sakit' | 'sarana-klinik' | 'inspeksi-sanitasi' | 'checklist-fasilitas' | 'program-inspeksi' | 'pica' | 'checklist-p3k' | 'checklist-ambulans' | 'checklist-ergonomi' | 'medevac-admin' | 'pengaturan';
+export type DataEntrySidebar = 'fit-to-work' | 'gangguan-tidur' | 'kesehatan-mental' | 'psikologi-lingkungan' | 'input-jadwal-mcu' | 'surat-pengantar' | 'persetujuan-ergonomi' | 'persetujuan-inspeksi';
 export type HomeSidebar = 'semua-feed' | 'health-campaign' | 'health-talk' | 'podcast' | 'news';
 export type ReviewStep = 'search' | 'ocr' | 'form';
 
@@ -46,6 +46,8 @@ interface MCUStore {
   // Navigation
   activePage: PageTab;
   setActivePage: (tab: PageTab) => void;
+  skipSidebarReset: boolean;
+  navigateTo: (page: PageTab, menu?: string | null) => void;
   activeDashSidebar: DashSidebar;
   setActiveDashSidebar: (tab: DashSidebar) => void;
   activeAdminSidebar: AdminSidebar;
@@ -139,7 +141,18 @@ function initialFormData(): Record<string, string> {
 
 export const useMCUStore = create<MCUStore>((set, get) => ({
   activePage: 'home',
-  setActivePage: (tab) => set({ activePage: tab }),
+  setActivePage: (tab) => set({ activePage: tab, skipSidebarReset: false }),
+  skipSidebarReset: false,
+  navigateTo: (page, menu) => set((state) => {
+    const next: Partial<MCUStore> = { activePage: page, skipSidebarReset: Boolean(menu) };
+    if (menu) {
+      if (page === 'administrator') next.activeAdminSidebar = menu as AdminSidebar;
+      else if (page === 'dashboard') next.activeDashSidebar = menu as DashSidebar;
+      else if (page === 'data-entry') next.activeDataEntrySidebar = menu as DataEntrySidebar;
+      else if (page === 'home') next.activeHomeSidebar = menu as HomeSidebar;
+    }
+    return { ...state, ...next };
+  }),
   activeDashSidebar: 'statistik',
   setActiveDashSidebar: (tab) => set({ activeDashSidebar: tab }),
   activeAdminSidebar: 'layanan-kuratif-admin',

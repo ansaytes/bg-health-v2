@@ -3,40 +3,81 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  AlertTriangle,
   CheckCircle2,
   ClipboardList,
+  Copy,
   Edit2,
-  FileCheck2,
+  Layers,
   Loader2,
+  MessageCircle,
   Plus,
   Printer,
   RefreshCw,
   Search,
   Send,
   Trash2,
-  UserPlus,
   X,
   XCircle,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import CenteredTabs, { type CenteredTabItem } from '@/components/ui/centered-tabs';
+import EmployeeLookupInput, { type EmployeeData } from '@/components/administrator/EmployeeLookupInput';
+import ParameterChecklistModal from '@/components/settings/ParameterChecklistModal';
 import { authFetch } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import { JOBSITES } from '@/lib/lagging-data';
 import { useMCUStore } from '@/lib/store';
-import EmployeeLookupInput, { type EmployeeData } from './EmployeeLookupInput';
 import {
-  DEFAULT_PARAGRAF_FOLLOW_UP,
-  DEFAULT_PARAGRAF_MCU,
-  JENIS_PENGANTAR_LIST,
-  JENIS_PENGANTAR_META,
+  buildWaLink,
+  formatDokterRujukan,
+  hitungKebutuhanDanSelisihPaket,
+  isWaitingStatus,
   STATUS_PENGANTAR_META,
-  type JenisPengantar,
+  type MasterDokterRujukan,
+  type MasterFaskesMcu,
+  type MasterKategoriMcu,
+  type MasterMatrixMcu,
+  type MasterParameterMcu,
+  type ModePemeriksaan,
   type StatusSuratPengantar,
+  type SuratPengantarBatchItem,
+  type SuratPengantarConfig,
   type SuratPengantarItem,
+  type VendorPaketMcu,
 } from '@/lib/surat-pengantar';
+import { buildBatchPrintHtml, buildSinglePrintHtml } from '@/lib/surat-pengantar-print';
 
-const SITES = JOBSITES.filter((s) => s !== 'All Site');
+type ActiveTab = 'daftar' | 'ajukan' | 'batch';
+type TimePeriod = 'today' | 'week' | 'month' | 'all';
+
+interface LookupEmployee {
+  id: string;
+  nik_karyawan: string;
+  nik_ktp: string;
+  nama: string;
+  jenis_kelamin: string;
+  jabatan: string;
+  departemen: string;
+  site: string;
+  client: string;
+  area: string;
+  usia: number | null;
+  employment_status: string;
+}
+
+interface RecentSubmission {
+  id: string;
+  no_surat: string | null;
+  jenis_pengantar: string;
+  faskes_tujuan: string;
+  paket_nama: string | null;
+  tanggal_rencana: string;
+  status: string;
+  created_by_name: string | null;
+  created_at: string;
+  nama: string;
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -46,283 +87,59 @@ function fmtTanggal(v: string | null | undefined): string {
   if (!v) return '-';
   const d = new Date(`${String(v).slice(0, 10)}T00:00:00`);
   if (Number.isNaN(d.getTime())) return String(v);
-  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
-}
-
-function buildPrintHtml(item: SuratPengantarItem, qrDataUrl: string): string {
-  const esc = (s: string | null | undefined) =>
-    String(s ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-
-  const isFollowUp = item.jenis_pengantar === 'FOLLOW_UP';
-  const jenisShort = JENIS_PENGANTAR_META[item.jenis_pengantar]?.short || item.jenis_pengantar;
-  const noSurat = item.no_surat || '(DRAFT — BELUM TERBIT)';
-  const tglSurat = fmtTanggal(item.qshe_at || item.created_at);
-  const qrImgHtml = qrDataUrl
-    ? `<img src="${qrDataUrl}" alt="QR Verifikasi" style="width:76px;height:76px;display:block;margin:4px 0;" />`
-    : `<div style="width:76px;height:76px;border:1px dashed #999;display:flex;align-items:center;justify-content:center;font-size:8px;margin:4px 0;">QR</div>`;
-
-  if (isFollowUp) {
-    return `<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <title>Tindak Lanjut MCU - ${esc(item.nama)}</title>
-  <style>
-    @page { size: A4 landscape; margin: 10mm; }
-    * { box-sizing: border-box; }
-    body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; font-size: 10.5px; line-height: 1.45; }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #111; padding-bottom: 5px; margin-bottom: 0; }
-    .top-brand { font-size: 10px; font-weight: 800; letter-spacing: 0.03em; }
-    .top-title { font-size: 12px; font-weight: 800; text-transform: uppercase; }
-    .two-col { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid #111; border-top: none; min-height: 172mm; }
-    .col-left { padding: 10px 14px; border-right: 1.5px solid #111; display: flex; flex-direction: column; justify-content: space-between; }
-    .col-right { padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
-    .col-head { font-size: 11px; font-weight: 800; text-transform: uppercase; text-align: center; margin-bottom: 10px; }
-    .meta-table { width: 100%; border-collapse: collapse; margin: 6px 0 8px; font-size: 10px; }
-    .meta-table td { padding: 2px 4px; vertical-align: top; }
-    .meta-table td.lbl { width: 132px; color: #222; }
-    .right-meta { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; }
-    .right-meta td { padding: 2px 4px; vertical-align: top; }
-    .lines-section { margin-bottom: 12px; }
-    .lines-label { font-weight: 700; font-size: 10.5px; margin-bottom: 6px; }
-    .dot-line { border-bottom: 1.2px dotted #333; height: 18px; width: 100%; }
-    .chk-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-    .chk-box { border: 1.2px solid #222; padding: 5px 6px; text-align: center; font-style: italic; font-weight: 700; font-size: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; }
-    .sq { display: inline-block; width: 11px; height: 11px; border: 1.2px solid #111; }
-    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
-  </style>
-</head>
-<body>
-  <div class="top-bar">
-    <div class="top-brand">PT BAGONG DEKAKA MAKMUR</div>
-    <div class="top-title">TINDAK LANJUT HASIL PEMERIKSAAN <i>MEDICAL CHECK UP</i> (MCU)</div>
-  </div>
-
-  <div class="two-col">
-    <!-- KOLOM KIRI: SURAT RUJUKAN -->
-    <div class="col-left">
-      <div>
-        <div class="col-head">SURAT RUJUKAN</div>
-        <div style="margin-bottom:8px;">No. : <b>${esc(noSurat)}</b></div>
-        <div style="margin-bottom:10px;">
-          Kepada Yth :<br/>
-          <b>${esc(item.faskes_tujuan)}</b><br/>
-          Di Tempat
-        </div>
-
-        <div style="margin-bottom:4px;">Mohon dapat dilakukan pemeriksaan / pengobatan dan tindak lanjut terhadap :</div>
-        <table class="meta-table">
-          <tr><td class="lbl">No. ID</td><td>: ${esc(item.nik_ktp || item.nik_karyawan)}</td></tr>
-          <tr><td class="lbl">Nama</td><td>: <b>${esc(item.nama)}</b>${item.is_calon_karyawan ? ' (Calon Karyawan)' : ''}</td></tr>
-          <tr><td class="lbl">Jabatan</td><td>: ${esc(item.jabatan || '-')}</td></tr>
-          <tr><td class="lbl">Site</td><td>: ${esc(item.site)}</td></tr>
-          <tr><td class="lbl">Temuan MCU</td><td>: <b>${esc(item.parameter_abnormal || '-')}</b></td></tr>
-          <tr><td class="lbl">Pemeriksaan Tambahan</td><td>: ${esc(item.catatan_pic || '-')}</td></tr>
-          <tr><td class="lbl">Rencana Kunjungan</td><td>: ${esc(fmtTanggal(item.tanggal_rencana))}</td></tr>
-        </table>
-
-        <div style="margin-top:8px;">
-          Untuk jawaban, mohon dapat melampirkan :
-          <ul style="margin:3px 0 6px 16px;padding:0;">
-            <li>Terapi dan pemeriksaan ulang/lanjutan hasil temuan MCU</li>
-            <li>Bukti Konsultasi/Surat Rekomendasi apabila diijinkan untuk bekerja</li>
-          </ul>
-        </div>
-        <p style="margin:6px 0;">Atas Kerjasamanya kami ucapkan terimakasih</p>
-      </div>
-
-      <div style="margin-top:8px;">
-        <div>Kepanjen, ${esc(tglSurat)}</div>
-        <div>Hormat Kami,</div>
-        ${qrImgHtml}
-        <div><b>${esc(item.qshe_by_name || '-')}</b></div>
-        <div>QSHE Medic</div>
-      </div>
-    </div>
-
-    <!-- KOLOM KANAN: JAWABAN RUJUKAN -->
-    <div class="col-right">
-      <div>
-        <div class="col-head">JAWABAN RUJUKAN</div>
-        <table class="right-meta">
-          <tr>
-            <td style="width:58px;">No. ID</td><td style="width:42%;">: ${esc(item.nik_ktp || item.nik_karyawan)}</td>
-            <td style="width:55px;">Jabatan</td><td>: ${esc(item.jabatan || '-')}</td>
-          </tr>
-          <tr>
-            <td>Nama</td><td>: <b>${esc(item.nama)}</b></td>
-            <td>Usia</td><td>: ${item.usia != null ? `${item.usia} Tahun` : '-'}</td>
-          </tr>
-        </table>
-
-        <div class="lines-section">
-          <div class="lines-label">Hasil Pemeriksaan Penunjang :</div>
-          <div class="dot-line"></div>
-          <div class="dot-line"></div>
-          <div class="dot-line"></div>
-        </div>
-
-        <div class="lines-section">
-          <div class="lines-label">Diagnosa :</div>
-          <div class="dot-line"></div>
-          <div class="dot-line"></div>
-        </div>
-
-        <div class="lines-section">
-          <div class="lines-label">Therapy &amp; Rekomendasi Tindak Lanjut :</div>
-          <div class="dot-line"></div>
-          <div class="dot-line"></div>
-          <div class="dot-line"></div>
-          <div class="dot-line"></div>
-        </div>
-
-        <div>
-          <div class="lines-label">Kesimpulan Kelaikan Kerja :</div>
-          <div class="chk-row">
-            <div class="chk-box"><span class="sq"></span> Fit To Work</div>
-            <div class="chk-box"><span class="sq"></span> Fit With Note</div>
-            <div class="chk-box"><span class="sq"></span> Unfit</div>
-          </div>
-        </div>
-      </div>
-
-      <div style="margin-top:16px;">
-        <div style="margin-bottom:36px;">................................., ................................. 20......</div>
-        <div style="border-top:1px dotted #333;width:230px;padding-top:3px;font-style:italic;">
-          (Nama dan Stempel Dokter Pemeriksa)
-        </div>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
-  }
-
-  const paketText = (item.paket_pemeriksaan || []).length > 0
-    ? item.paket_pemeriksaan.join(', ')
-    : `Paket ${jenisShort}`;
-
-  return `<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <title>Surat Pengantar MCU - ${esc(item.nama)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 18mm 16mm; }
-    * { box-sizing: border-box; }
-    body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; font-size: 11px; line-height: 1.5; }
-    .hdr-table { border-collapse: collapse; border-top: 1.5px solid #111; padding-top: 8px; margin-bottom: 14px; font-size: 11px; width: 100%; }
-    .hdr-table td { padding: 2px 6px 2px 0; vertical-align: top; }
-    .hdr-table td.lbl { width: 130px; }
-    .mcu-table { width: 100%; border-collapse: collapse; margin: 12px 0 12px; font-size: 10px; }
-    .mcu-table th, .mcu-table td { border: 1px solid #222; padding: 6px 5px; text-align: center; vertical-align: middle; }
-    .mcu-table th { background: #f8f9fa; font-weight: 700; }
-    .sign-wrap { margin-top: 22px; display: flex; justify-content: flex-end; }
-    .sign-box { width: 220px; text-align: left; font-size: 11px; }
-    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
-  </style>
-</head>
-<body>
-  <div style="border-top: 1.5px solid #111; padding-top: 8px; margin-bottom: 14px;">
-    <table class="hdr-table" style="border-top:none;margin-bottom:0;">
-      <tr><td class="lbl">Nomor</td><td>: ${esc(noSurat)}</td></tr>
-      <tr><td class="lbl">Tempat / Tanggal</td><td>: Kepanjen, ${esc(tglSurat)}</td></tr>
-      <tr><td class="lbl">Perihal</td><td>: Permohonan <i>Medical Check Up</i> Karyawan (${esc(jenisShort)})</td></tr>
-    </table>
-  </div>
-
-  <div style="margin-bottom:14px;">
-    Kepada Yth,<br/>
-    <b>${esc(item.faskes_tujuan)}</b>
-  </div>
-
-  <p style="margin:0 0 8px;">Dengan Hormat,</p>
-  <p style="margin:0 0 10px;">
-    Bersama dengan surat ini, mohon untuk dapat dilakukan <i>Medical Check Up</i> kepada karyawan PT. Bagong Dekaka Makmur, dengan data diri sebagai berikut :
-  </p>
-
-  <table class="mcu-table">
-    <thead>
-      <tr>
-        <th style="width:28px;">No</th>
-        <th>Tanggal MCU</th>
-        <th>NIK</th>
-        <th>Nama</th>
-        <th>Usia</th>
-        <th>Jenis Kelamin</th>
-        <th>Posisi</th>
-        <th>Jenis Pemeriksaan</th>
-        <th>Tambahan Pemeriksaan</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>1</td>
-        <td>${esc(fmtTanggal(item.tanggal_rencana))}</td>
-        <td>${esc(item.nik_karyawan || item.nik_ktp)}</td>
-        <td>${esc(item.nama)}${item.is_calon_karyawan ? '<br/><span style="font-size:9px;color:#555;">(Calon Karyawan)</span>' : ''}</td>
-        <td>${item.usia != null ? esc(String(item.usia)) : '-'}</td>
-        <td>${esc(item.jenis_kelamin || '-')}</td>
-        <td>${esc(item.jabatan || '-')}</td>
-        <td>${esc(paketText)}</td>
-        <td>${esc(item.catatan_pic || '-')}</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <p style="margin:0 0 8px;text-align:justify;">
-    Seluruh biaya yang timbul sehubungan dengan pelaksanaan <i>Medical Check Up</i> tersebut diatas akan menjadi tanggungan <b>PT. Bagong Dekaka Makmur</b> dan dijamin pembayarannya dengan mengirimkan tagihan ke alamat <b>Head Office PT. Bagong Dekaka Makmur, Jl. Panglima Sudirman No. 8 Kepanjen, Kab. Malang (Telp. +62 811-3337-2199)</b>.
-  </p>
-  <p style="margin:0 0 8px;text-align:justify;">
-    Untuk hasil berupa soft copy dapat dikirim melalui email: qshemedic@bagongbis.co.id, medicalbagong@gmail.com dengan cc: mcu.recruitmentbagong@gmail.com, employee.servicesbagong@gmail.com.
-  </p>
-  <p style="margin:0 0 18px;">
-    Demikian permohonan MCU ini kami sampaikan atas perhatian dan kerjasamanya kami ucapkan, terima kasih.
-  </p>
-
-  <div class="sign-wrap">
-    <div class="sign-box">
-      <div>Hormat kami,</div>
-      <div><b>PT Bagong Dekaka Makmur</b></div>
-      ${qrImgHtml}
-      <div><b>${esc(item.qshe_by_name || '-')}</b></div>
-      <div>QSHE Medic</div>
-    </div>
-  </div>
-</body>
-</html>`;
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export default function SuratPengantarPage() {
-  const { role, profile, isSuperuser, isHc } = useAuth();
-  const isQsheMedic = role === 'administrator' || isSuperuser;
-  const canApproveHc = isHc || isSuperuser;
-  const canEdit = isQsheMedic || isHc;
-  const canDelete = isSuperuser;
-  const canCreate = ['pic', 'hc', 'administrator', 'superuser'].includes(role || '');
-
+  const { role, profile, user } = useAuth();
   const draftFromReview = useMCUStore((s) => s.suratPengantarDraft);
   const setDraftFromReview = useMCUStore((s) => s.setSuratPengantarDraft);
+  const mcuFocusRequest = useMCUStore((s) => s.mcuFocusRequest);
 
-  const [tab, setTab] = useState<'daftar' | 'ajukan'>('daftar');
-  const [items, setItems] = useState<SuratPengantarItem[]>([]);
-  const [tabelSiap, setTabelSiap] = useState(true);
+  const isMedic = role === 'superuser' || role === 'administrator';
+  const canCreate = role === 'superuser' || role === 'administrator' || role === 'hc' || role === 'pic';
+
+  const [tab, setTab] = useState<ActiveTab>('daftar');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Filters
+  // Master Data dari DB (Zero Hardcode)
+  const [faskesList, setFaskesList] = useState<MasterFaskesMcu[]>([]);
+  const [paketList, setPaketList] = useState<VendorPaketMcu[]>([]);
+  const [kategoriList, setKategoriList] = useState<MasterKategoriMcu[]>([]);
+  const [matrixList, setMatrixList] = useState<MasterMatrixMcu[]>([]);
+  const [paramList, setParamList] = useState<MasterParameterMcu[]>([]);
+  const [dokterList, setDokterList] = useState<MasterDokterRujukan[]>([]);
+  const [siteList, setSiteList] = useState<string[]>([]);
+  const [config, setConfig] = useState<SuratPengantarConfig>({
+    nomor_prefix: 'MC',
+    nomor_kode_perusahaan: 'QSHE-BDM',
+    nomor_kode_lokasi: 'HO',
+    riwayat_hari: 30,
+    metode_pembayaran: ['Perusahaan', 'Mandiri', 'BPJS'],
+    template_wa: '',
+  });
+
+  // Transaksi Data
+  const [items, setItems] = useState<SuratPengantarItem[]>([]);
+  const [batches, setBatches] = useState<SuratPengantarBatchItem[]>([]);
+  const [tabelSiap, setTabelSiap] = useState(true);
+
+  // Filter Daftar
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [jenisFilter, setJenisFilter] = useState<string>('ALL');
+  const [period, setPeriod] = useState<TimePeriod>('all');
 
-  // Form state
+  // Form Pengajuan / Edit
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [lookupQuery, setLookupQuery] = useState('');
-  const [jenis, setJenis] = useState<JenisPengantar>('ANNUAL');
+  const [lookupQ, setLookupQ] = useState('');
+  const [recentHistory, setRecentHistory] = useState<RecentSubmission[]>([]);
+  const [identityUnlocked, setIdentityUnlocked] = useState(false);
+  const [empStatus, setEmpStatus] = useState<string>('Aktif');
+
+  const [jenisKode, setJenisKode] = useState('');
   const [isCalon, setIsCalon] = useState(false);
   const [nikKaryawan, setNikKaryawan] = useState('');
   const [nikKtp, setNikKtp] = useState('');
@@ -331,45 +148,109 @@ export default function SuratPengantarPage() {
   const [usia, setUsia] = useState('');
   const [jabatan, setJabatan] = useState('');
   const [departemen, setDepartemen] = useState('');
-  const [site, setSite] = useState(role === 'pic' && profile?.site ? profile.site : SITES[0] || 'HEAD OFFICE');
+  const [site, setSite] = useState('');
+  const [client, setClient] = useState('');
+  const [area, setArea] = useState('');
   const [mcuRecordId, setMcuRecordId] = useState<string | null>(null);
   const [tglMcu, setTglMcu] = useState('');
-  const [faskes, setFaskes] = useState('');
+
+  const [isMutasi, setIsMutasi] = useState(false);
+  const [siteAsal, setSiteAsal] = useState('');
+  const [siteTujuan, setSiteTujuan] = useState('');
+
+  const [faskesId, setFaskesId] = useState('');
+  const [faskesNama, setFaskesNama] = useState('');
+  const [isFaskesLain, setIsFaskesLain] = useState(false);
+  const [alamatFaskes, setAlamatFaskes] = useState('');
+  const [metodePembayaran, setMetodePembayaran] = useState('');
   const [tanggalRencana, setTanggalRencana] = useState(todayIso());
-  const [paketText, setPaketText] = useState(JENIS_PENGANTAR_META.ANNUAL.defaultPaket.join('\n'));
+
+  const [modePemeriksaan, setModePemeriksaan] = useState<ModePemeriksaan>('PAKET');
+  const [paketVendorId, setPaketVendorId] = useState('');
+  const [paketNama, setPaketNama] = useState('');
+  const [paketText, setPaketText] = useState('');
+  const [parameterTambahan, setParameterTambahan] = useState('');
   const [parameterAbnormal, setParameterAbnormal] = useState('');
-  const [paragraf, setParagraf] = useState(DEFAULT_PARAGRAF_MCU);
+  const [dokterSelected, setDokterSelected] = useState<string[]>([]);
+  const [checklistIds, setChecklistIds] = useState<string[]>([]);
+  const [writeInValues, setWriteInValues] = useState<Record<string, string>>({});
+  const [clModalOpen, setClModalOpen] = useState(false);
+  const [paragraf, setParagraf] = useState('');
   const [catatanPic, setCatatanPic] = useState('');
+
+  // Soft-block duplicate override
+  const [dupConflictMsg, setDupConflictMsg] = useState('');
+  const [canOverrideDup, setCanOverrideDup] = useState(false);
+  const [alasanOverride, setAlasanOverride] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Approval modal state
-  const [approvalTarget, setApprovalTarget] = useState<{
-    item: SuratPengantarItem;
-    stage: 'hc' | 'qshe';
-  } | null>(null);
+  // Medic Approval / Lengkapi Modal
+  const [approvalItem, setApprovalItem] = useState<SuratPengantarItem | null>(null);
   const [approvalNote, setApprovalNote] = useState('');
-  const [approvalAbnormal, setApprovalAbnormal] = useState('');
   const [approving, setApproving] = useState(false);
 
-  const load = useCallback(async () => {
+  // Batch Modal
+  const [batchModalGroup, setBatchModalGroup] = useState<{
+    site: string;
+    faskes: string;
+    tanggal: string;
+    items: SuratPengantarItem[];
+  } | null>(null);
+  const [batchSelectedIds, setBatchSelectedIds] = useState<Set<string>>(new Set());
+  const [batchGenerating, setBatchGenerating] = useState(false);
+
+  const loadAll = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await authFetch('/api/surat-pengantar');
-      setItems(Array.isArray(res.data) ? (res.data as SuratPengantarItem[]) : []);
-      setTabelSiap(res.tabelSiap !== false);
+      const [masterRes, listRes] = await Promise.all([
+        authFetch('/api/surat-pengantar/master'),
+        authFetch('/api/surat-pengantar'),
+      ]);
+
+      const kats = (masterRes.kategoris ?? []) as MasterKategoriMcu[];
+      const fasks = (masterRes.faskes ?? []) as MasterFaskesMcu[];
+      const sites = (masterRes.sites ?? []) as string[];
+      const cfg = (masterRes.config ?? {}) as SuratPengantarConfig;
+
+      setFaskesList(fasks);
+      setPaketList((masterRes.pakets ?? []) as VendorPaketMcu[]);
+      setKategoriList(kats);
+      setMatrixList((masterRes.matrices ?? []) as MasterMatrixMcu[]);
+      setParamList((masterRes.parameters ?? []) as MasterParameterMcu[]);
+      setDokterList((masterRes.dokters ?? []) as MasterDokterRujukan[]);
+      setSiteList(sites);
+      setConfig(cfg);
+
+      setItems(Array.isArray(listRes.data) ? (listRes.data as SuratPengantarItem[]) : []);
+      setBatches(Array.isArray(listRes.batches) ? (listRes.batches as SuratPengantarBatchItem[]) : []);
+      setTabelSiap(listRes.tabelSiap !== false);
+
+      setMetodePembayaran((prev) => prev || cfg.metode_pembayaran?.[0] || 'Perusahaan');
+      setSite((prev) => prev || (role === 'pic' && profile?.site ? profile.site : sites[0] || 'HEAD OFFICE'));
+      setJenisKode((prev) => prev || kats[0]?.kode || '');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal memuat daftar surat pengantar.');
+      setError(e instanceof Error ? e.message : 'Gagal memuat data modul Surat Pengantar.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [profile?.site, role]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadAll();
+  }, [loadAll]);
 
-  const mcuFocusRequest = useMCUStore((s) => s.mcuFocusRequest);
+  useEffect(() => {
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setApprovalItem(null);
+        setBatchModalGroup(null);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, []);
+
   useEffect(() => {
     if (!mcuFocusRequest || mcuFocusRequest.sumber !== 'surat-pengantar') return;
     const q = (mcuFocusRequest.nama || mcuFocusRequest.nikKaryawan || '').trim();
@@ -378,13 +259,14 @@ export default function SuratPengantarPage() {
       setSearch(q);
       setStatusFilter('ALL');
     }
-  }, [mcuFocusRequest?.requestId]);
+  }, [mcuFocusRequest]);
 
-  // Terima draft otomatis dari ReviewMCU saat klik "Ajukan Surat Follow Up"
+  // Terima draft dari ReviewMCU (Follow Up)
   useEffect(() => {
     if (!draftFromReview) return;
     setTab('ajukan');
-    setJenis(draftFromReview.jenis_pengantar);
+    setEditingId(null);
+    setJenisKode(draftFromReview.jenis_pengantar);
     setIsCalon(draftFromReview.is_calon_karyawan);
     setNikKaryawan(draftFromReview.nik_karyawan || '');
     setNikKtp(draftFromReview.nik_ktp || '');
@@ -393,724 +275,1539 @@ export default function SuratPengantarPage() {
     setUsia(draftFromReview.usia || '');
     setJabatan(draftFromReview.jabatan || '');
     setDepartemen(draftFromReview.departemen || '');
-    setSite(draftFromReview.site || SITES[0] || 'HEAD OFFICE');
+    setSite(draftFromReview.site || siteList[0] || 'HEAD OFFICE');
+    setClient(draftFromReview.client || '');
+    setArea(draftFromReview.area || '');
     setMcuRecordId(draftFromReview.mcu_record_id || null);
     setTglMcu(draftFromReview.tgl_mcu || '');
-    setFaskes(draftFromReview.faskes_tujuan || '');
     setParameterAbnormal(draftFromReview.parameter_abnormal || '');
-    setPaketText(JENIS_PENGANTAR_META[draftFromReview.jenis_pengantar].defaultPaket.join('\n'));
-    setParagraf(
-      draftFromReview.jenis_pengantar === 'FOLLOW_UP'
-        ? DEFAULT_PARAGRAF_FOLLOW_UP
-        : DEFAULT_PARAGRAF_MCU,
-    );
+    setIdentityUnlocked(false);
+    const matchedKat = kategoriList.find((k) => k.kode === draftFromReview.jenis_pengantar);
+    if (matchedKat?.template_paragraf) setParagraf(matchedKat.template_paragraf);
     setDraftFromReview(null);
-  }, [draftFromReview, setDraftFromReview]);
+  }, [draftFromReview, kategoriList, setDraftFromReview, siteList]);
 
-  const handleJenisChange = (next: JenisPengantar) => {
-    setJenis(next);
-    if (next === 'PRE_EMPLOYMENT') setIsCalon(true);
-    setPaketText(JENIS_PENGANTAR_META[next].defaultPaket.join('\n'));
-    setParagraf(next === 'FOLLOW_UP' ? DEFAULT_PARAGRAF_FOLLOW_UP : DEFAULT_PARAGRAF_MCU);
-  };
+  const kategoriMap = useMemo(() => {
+    const m = new Map<string, MasterKategoriMcu>();
+    for (const k of kategoriList) m.set(k.kode, k);
+    return m;
+  }, [kategoriList]);
 
-  const handleSelectEmployee = (emp: EmployeeData) => {
-    setIsCalon(false);
+  const faskesMap = useMemo(() => {
+    const m = new Map<string, MasterFaskesMcu>();
+    for (const f of faskesList) m.set(f.id, f);
+    return m;
+  }, [faskesList]);
+
+  const selectedKategori = kategoriMap.get(jenisKode) || null;
+  const selectedFaskesObj = faskesId ? faskesMap.get(faskesId) || null : null;
+
+  const isFollowUpMode =
+    Boolean(selectedKategori?.butuh_dokter_rujukan) &&
+    !Boolean(selectedFaskesObj?.pakai_template_paket_untuk_followup);
+
+  const vendorPaketsForSelected = useMemo(
+    () => paketList.filter((p) => p.faskes_id === faskesId && p.aktif),
+    [paketList, faskesId],
+  );
+
+  // Set-Difference Engine otomatis saat Kategori / Vendor / Paket / Site / Client / Jabatan berubah
+  const selisihEngine = useMemo(() => {
+    return hitungKebutuhanDanSelisihPaket({
+      kategori: selectedKategori,
+      matrices: matrixList,
+      allParams: paramList,
+      vendorPakets: vendorPaketsForSelected,
+      selectedPaketId: paketVendorId || null,
+      site,
+      client,
+      jabatan,
+    });
+  }, [selectedKategori, matrixList, paramList, vendorPaketsForSelected, paketVendorId, site, client, jabatan]);
+
+  // Sinkronkan rekomendasi paket & selisih otomatis ketika belum mode manual edit
+  useEffect(() => {
+    if (editingId || modePemeriksaan !== 'PAKET' || isFollowUpMode) return;
+    if (selisihEngine.selectedPaket) {
+      if (!paketVendorId) setPaketVendorId(selisihEngine.selectedPaket.id);
+      setPaketNama(selisihEngine.selectedPaket.nama_paket);
+      setPaketText(selisihEngine.coveredParamNames.join('\n'));
+      setParameterTambahan(selisihEngine.selisihTambahanNames.join(', '));
+    } else if (selisihEngine.requiredParamNames.length > 0) {
+      setPaketNama('');
+      setPaketText(selisihEngine.requiredParamNames.join('\n'));
+      setParameterTambahan('');
+    }
+  }, [
+    editingId,
+    isFollowUpMode,
+    modePemeriksaan,
+    paketVendorId,
+    selisihEngine.coveredParamNames,
+    selisihEngine.requiredParamNames,
+    selisihEngine.selisihTambahanNames,
+    selisihEngine.selectedPaket,
+  ]);
+
+  const availableKategoris = useMemo(() => {
+    const isNonAktif = isCalon || (empStatus && empStatus !== 'Aktif');
+    return kategoriList.filter((k) => {
+      if (k.target_status_karyawan === 'SEMUA') return true;
+      return isNonAktif
+        ? k.target_status_karyawan === 'NON_AKTIF_CALON'
+        : k.target_status_karyawan === 'AKTIF';
+    });
+  }, [kategoriList, isCalon, empStatus]);
+
+  async function handleEmployeeSelected(emp: EmployeeData) {
     setNikKaryawan(emp.nik || '');
     setNikKtp(emp.national_id || '');
     setNama(emp.nama || '');
-    setJenisKelamin(emp.gender || '');
-    setUsia(emp.usia || emp.age || '');
+    setJenisKelamin(
+      emp.gender === 'L' ? 'Laki - Laki' : emp.gender === 'P' ? 'Perempuan' : emp.gender || '',
+    );
     setJabatan(emp.job_position || '');
     setDepartemen(emp.department || '');
     if (emp.site_name) setSite(emp.site_name);
-  };
+    setIdentityUnlocked(false);
+    setIsCalon(false);
+    if (isMutasi && emp.site_name) setSiteAsal(emp.site_name);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setMsg(null);
+    const q = (emp.nik || emp.national_id || emp.nama || '').trim();
+    if (!q) return;
+    try {
+      const res = await authFetch(`/api/surat-pengantar/lookup?q=${encodeURIComponent(q)}`);
+      setRecentHistory((res.recent_submissions ?? []) as RecentSubmission[]);
+      const detail = (res.employees ?? [])[0] as LookupEmployee | undefined;
+      if (detail) {
+        if (detail.usia != null) setUsia(String(detail.usia));
+        if (detail.client) setClient(detail.client);
+        if (detail.area) setArea(detail.area);
+        setEmpStatus(detail.employment_status || 'Aktif');
+        const nonAktif = detail.employment_status !== 'Aktif';
+        setIsCalon(nonAktif);
+        setIdentityUnlocked(nonAktif);
+      }
+    } catch {
+      // Abaikan kegagalan riwayat agar tidak memblokir form pengajuan
+    }
+  }
+
+  function handleSelectFaskes(id: string) {
+    if (id === '__LAIN__') {
+      setFaskesId('');
+      setIsFaskesLain(true);
+      setFaskesNama('');
+      setAlamatFaskes('');
+      setPaketVendorId('');
+      return;
+    }
+    setIsFaskesLain(false);
+    setFaskesId(id);
+    const f = faskesMap.get(id);
+    if (f) {
+      setFaskesNama(f.nama);
+      setAlamatFaskes(f.alamat || '');
+    }
+    setPaketVendorId('');
+  }
+
+  function handleSelectKategori(kode: string) {
+    setJenisKode(kode);
+    setDupConflictMsg('');
+    setCanOverrideDup(false);
+    const k = kategoriMap.get(kode);
+    if (k?.template_paragraf) setParagraf(k.template_paragraf);
+    setPaketVendorId('');
+  }
+
+  function resetForm() {
+    setEditingId(null);
+    setLookupQ('');
+    setRecentHistory([]);
+    setIdentityUnlocked(false);
+    setEmpStatus('Aktif');
+    setIsCalon(false);
+    setNikKaryawan('');
+    setNikKtp('');
+    setNama('');
+    setJenisKelamin('');
+    setUsia('');
+    setJabatan('');
+    setDepartemen('');
+    setClient('');
+    setArea('');
+    setMcuRecordId(null);
+    setTglMcu('');
+    setIsMutasi(false);
+    setSiteAsal('');
+    setSiteTujuan('');
+    setPaketVendorId('');
+    setPaketNama('');
+    setPaketText('');
+    setParameterTambahan('');
+    setParameterAbnormal('');
+    setDokterSelected([]);
+    setChecklistIds([]);
+    setWriteInValues({});
+    setCatatanPic('');
+    setDupConflictMsg('');
+    setCanOverrideDup(false);
+    setAlasanOverride('');
+  }
+
+  async function handleSubmit(withOverride = false) {
     setSaving(true);
+    setToastMsg(null);
     try {
       const paketArr = paketText
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean);
-      const isEditing = Boolean(editingId);
-      const res = await authFetch('/api/surat-pengantar', {
-        method: isEditing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(isEditing ? { id: editingId } : {}),
-          jenis_pengantar: jenis,
-          is_calon_karyawan: isCalon,
-          nik_karyawan: nikKaryawan,
-          nik_ktp: nikKtp,
-          nama,
-          jenis_kelamin: jenisKelamin,
-          usia: usia ? Number(usia) : null,
-          jabatan,
-          departemen,
-          site,
-          mcu_record_id: mcuRecordId,
-          tgl_mcu: tglMcu || null,
-          faskes_tujuan: faskes,
-          tanggal_rencana: tanggalRencana,
-          paket_pemeriksaan: paketArr,
-          parameter_abnormal: parameterAbnormal,
-          paragraf_pendukung: paragraf,
-          catatan_pic: catatanPic,
-        }),
-      });
-      const saved = res.data as SuratPengantarItem;
-      if (isEditing) {
-        setItems((prev) => prev.map((it) => (it.id === saved.id ? saved : it)));
-        setMsg({ kind: 'ok', text: 'Perubahan surat pengantar berhasil disimpan.' });
+
+      const payload = {
+        id: editingId,
+        jenis_pengantar: jenisKode,
+        is_calon_karyawan: isCalon,
+        nik_karyawan: nikKaryawan,
+        nik_ktp: nikKtp,
+        nama,
+        jenis_kelamin: jenisKelamin,
+        usia: usia ? Number(usia) : null,
+        jabatan,
+        departemen,
+        site,
+        client,
+        area,
+        mcu_record_id: mcuRecordId,
+        tgl_mcu: tglMcu || null,
+        faskes_id: faskesId || null,
+        faskes_tujuan: faskesNama,
+        alamat_faskes: alamatFaskes,
+        metode_pembayaran: metodePembayaran,
+        tanggal_rencana: tanggalRencana,
+        is_mutasi: isMutasi,
+        site_asal: isMutasi ? siteAsal || site : null,
+        site_tujuan: isMutasi ? siteTujuan : null,
+        mode_pemeriksaan: modePemeriksaan,
+        paket_vendor_id: paketVendorId || null,
+        paket_nama: paketNama,
+        paket_pemeriksaan: paketArr,
+        parameter_tambahan: parameterTambahan,
+        parameter_abnormal: parameterAbnormal,
+        dokter_rujukan: dokterSelected,
+        checklist_parameter_ids: checklistIds,
+        paragraf_pendukung: paragraf,
+        catatan_pic: catatanPic,
+        override_duplikat: withOverride,
+        alasan_override: withOverride ? alasanOverride : null,
+      };
+
+      if (editingId) {
+        await authFetch('/api/surat-pengantar', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        setToastMsg({ ok: true, text: 'Perubahan pengajuan berhasil disimpan.' });
       } else {
-        setItems((prev) => [saved, ...prev]);
-        setMsg({ kind: 'ok', text: 'Pengajuan surat pengantar berhasil dikirim ke antrean persetujuan HC.' });
+        await authFetch('/api/surat-pengantar', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        setToastMsg({ ok: true, text: 'Pengajuan Surat Pengantar berhasil dikirim ke antrian Medic.' });
       }
-      setEditingId(null);
+      resetForm();
       setTab('daftar');
-      setCatatanPic('');
-      setParameterAbnormal('');
-      setMcuRecordId(null);
-    } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Gagal menyimpan pengajuan.' });
+      await loadAll();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Gagal menyimpan pengajuan.';
+      if (/sudah pernah dibuat/i.test(msg)) {
+        setDupConflictMsg(msg);
+        setCanOverrideDup(isMedic);
+      } else {
+        setToastMsg({ ok: false, text: msg });
+      }
     } finally {
       setSaving(false);
     }
-  };
+  }
 
-  const handleStartEdit = (item: SuratPengantarItem) => {
+  function startEdit(item: SuratPengantarItem) {
     setEditingId(item.id);
-    setJenis(item.jenis_pengantar);
+    setJenisKode(item.jenis_pengantar);
     setIsCalon(item.is_calon_karyawan);
-    setNikKaryawan(item.nik_karyawan || '');
-    setNikKtp(item.nik_ktp || '');
-    setNama(item.nama || '');
-    setJenisKelamin(item.jenis_kelamin || '');
+    setNikKaryawan(item.nik_karyawan);
+    setNikKtp(item.nik_ktp);
+    setNama(item.nama);
+    setJenisKelamin(item.jenis_kelamin);
     setUsia(item.usia != null ? String(item.usia) : '');
-    setJabatan(item.jabatan || '');
-    setDepartemen(item.departemen || '');
-    setSite(item.site || 'HEAD OFFICE');
-    setMcuRecordId(item.mcu_record_id || null);
-    setTglMcu(item.tgl_mcu || '');
-    setFaskes(item.faskes_tujuan || '');
-    setTanggalRencana(item.tanggal_rencana || todayIso());
+    setJabatan(item.jabatan);
+    setDepartemen(item.departemen);
+    setSite(item.site);
+    setClient(item.client);
+    setArea(item.area);
+    setIsMutasi(item.is_mutasi);
+    setSiteAsal(item.site_asal);
+    setSiteTujuan(item.site_tujuan);
+    setFaskesId(item.faskes_id || '');
+    setFaskesNama(item.faskes_tujuan);
+    setIsFaskesLain(!item.faskes_id);
+    setAlamatFaskes(item.alamat_faskes);
+    setMetodePembayaran(item.metode_pembayaran);
+    setTanggalRencana(item.tanggal_rencana);
+    setModePemeriksaan(item.mode_pemeriksaan);
+    setPaketVendorId(item.paket_vendor_id || '');
+    setPaketNama(item.paket_nama);
     setPaketText((item.paket_pemeriksaan || []).join('\n'));
-    setParameterAbnormal(item.parameter_abnormal || '');
-    setParagraf(item.paragraf_pendukung || '');
-    setCatatanPic(item.catatan_pic || '');
+    setParameterTambahan(item.parameter_tambahan);
+    setParameterAbnormal(item.parameter_abnormal);
+    setDokterSelected(item.dokter_rujukan || []);
+    setChecklistIds(item.checklist_parameter_ids || []);
+    setParagraf(item.paragraf_pendukung);
+    setCatatanPic(item.catatan_pic);
+    setIdentityUnlocked(true);
     setTab('ajukan');
-  };
+  }
 
-  const handleDelete = async (item: SuratPengantarItem) => {
-    if (!window.confirm(`Hapus surat pengantar untuk "${item.nama}" (${item.no_surat || 'Draft'})?`)) return;
-    setMsg(null);
+  async function handleDelete(item: SuratPengantarItem) {
+    if (!window.confirm(`Hapus pengajuan atas nama "${item.nama}"?`)) return;
     try {
-      await authFetch(`/api/surat-pengantar?id=${encodeURIComponent(item.id)}`, { method: 'DELETE' });
-      setItems((prev) => prev.filter((it) => it.id !== item.id));
-      setMsg({ kind: 'ok', text: 'Surat pengantar berhasil dihapus.' });
-    } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Gagal menghapus surat.' });
+      await authFetch(`/api/surat-pengantar?id=${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+      });
+      setToastMsg({ ok: true, text: 'Pengajuan berhasil dihapus.' });
+      await loadAll();
+    } catch (e) {
+      setToastMsg({ ok: false, text: e instanceof Error ? e.message : 'Gagal menghapus pengajuan.' });
     }
-  };
+  }
 
-  const handleApprovalAction = async (approve: boolean) => {
-    if (!approvalTarget) return;
+  async function handleApproveReject(action: 'medic_approve' | 'medic_reject') {
+    if (!approvalItem) return;
+    if (action === 'medic_reject' && !approvalNote.trim()) {
+      setToastMsg({ ok: false, text: 'Catatan alasan penolakan wajib diisi.' });
+      return;
+    }
     setApproving(true);
-    setMsg(null);
     try {
-      const action =
-        approvalTarget.stage === 'hc'
-          ? approve
-            ? 'hc_approve'
-            : 'hc_reject'
-          : approve
-            ? 'qshe_approve'
-            : 'qshe_reject';
-
-      const res = await authFetch('/api/surat-pengantar', {
+      await authFetch('/api/surat-pengantar', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id: approvalTarget.item.id,
+          id: approvalItem.id,
           action,
-          catatan: approvalNote,
-          ...(approvalTarget.stage === 'qshe' && approve
-            ? { parameter_abnormal: approvalAbnormal }
-            : {}),
+          catatan: approvalNote.trim(),
         }),
       });
-      const updated = res.data as SuratPengantarItem;
-      setItems((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
-      setApprovalTarget(null);
+      setApprovalItem(null);
       setApprovalNote('');
-      setMsg({
-        kind: 'ok',
-        text: approve
-          ? updated.status === 'DISETUJUI'
-            ? `Surat disetujui QSHE Medic & terbit dengan nomor ${updated.no_surat}.`
-            : 'Disetujui HC — diteruskan ke QSHE Medic.'
-          : 'Pengajuan surat pengantar ditolak.',
+      setToastMsg({
+        ok: true,
+        text:
+          action === 'medic_approve'
+            ? 'Surat Pengantar disetujui dan nomor surat diterbitkan.'
+            : 'Pengajuan ditolak.',
       });
-    } catch (err) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Gagal memproses persetujuan.' });
+      await loadAll();
+    } catch (e) {
+      setToastMsg({ ok: false, text: e instanceof Error ? e.message : 'Gagal memproses.' });
     } finally {
       setApproving(false);
     }
-  };
+  }
 
-  const handlePrint = async (item: SuratPengantarItem) => {
+  async function printSingle(item: SuratPengantarItem) {
     let qrDataUrl = '';
-    if (item.verify_sig) {
-      const verifyUrl = `${window.location.origin}/verifikasi-surat?id=${encodeURIComponent(item.id)}&sig=${encodeURIComponent(item.verify_sig)}`;
-      try {
-        qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 160, margin: 1 });
-      } catch {
-        qrDataUrl = '';
-      }
+    if (item.status === 'DISETUJUI' && item.verify_sig) {
+      const url = `${window.location.origin}/verifikasi-surat?id=${encodeURIComponent(item.id)}&sig=${encodeURIComponent(item.verify_sig)}`;
+      qrDataUrl = await QRCode.toDataURL(url, { width: 160, margin: 1 });
     }
-    const win = window.open('', '_blank', 'width=1024,height=760');
-    if (!win) {
-      setMsg({ kind: 'err', text: 'Popup diblokir browser. Izinkan popup untuk mencetak surat.' });
+    const html = buildSinglePrintHtml(
+      item,
+      qrDataUrl,
+      kategoriMap.get(item.jenis_pengantar) || null,
+      item.faskes_id ? faskesMap.get(item.faskes_id) || null : null,
+    );
+    const win = window.open('', '_blank', 'width=960,height=720');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+      setTimeout(() => win.print(), 300);
+    }
+  }
+
+  async function printBatch(batch: SuratPengantarBatchItem) {
+    const members = items.filter((i) => i.batch_id === batch.id);
+    let qrDataUrl = '';
+    if (batch.status === 'DISETUJUI' && batch.verify_sig) {
+      const url = `${window.location.origin}/verifikasi-surat?id=${encodeURIComponent(batch.id)}&sig=${encodeURIComponent(batch.verify_sig)}`;
+      qrDataUrl = await QRCode.toDataURL(url, { width: 160, margin: 1 });
+    }
+    const html = buildBatchPrintHtml(batch, members, qrDataUrl, kategoriMap);
+    const win = window.open('', '_blank', 'width=1024,height=720');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+      setTimeout(() => win.print(), 300);
+    }
+  }
+
+  function handleShareWa(item: SuratPengantarItem) {
+    const verifyUrl =
+      item.status === 'DISETUJUI' && item.verify_sig
+        ? `${window.location.origin}/verifikasi-surat?id=${encodeURIComponent(item.id)}&sig=${encodeURIComponent(item.verify_sig)}`
+        : '';
+    const link = buildWaLink(item.pemohon_phone, config.template_wa, {
+      pemohon: item.created_by_name,
+      nama: item.nama,
+      nik: item.nik_karyawan || item.nik_ktp,
+      kategori: kategoriMap.get(item.jenis_pengantar)?.nama_label || item.jenis_pengantar,
+      faskes: item.faskes_tujuan,
+      no_surat: item.no_surat || '-',
+      link: verifyUrl,
+    });
+    if (!link) {
+      setToastMsg({
+        ok: false,
+        text: 'Nomor WhatsApp pemohon belum terdaftar di data karyawan.',
+      });
       return;
     }
-    win.document.open();
-    win.document.write(buildPrintHtml(item, qrDataUrl));
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 250);
-  };
+    window.open(link, '_blank', 'noopener,noreferrer');
+  }
 
-  const counts = useMemo(() => {
-    return {
-      all: items.length,
-      MENUNGGU_HC: items.filter((i) => i.status === 'MENUNGGU_HC').length,
-      MENUNGGU_QSHE: items.filter((i) => i.status === 'MENUNGGU_QSHE').length,
-      DISETUJUI: items.filter((i) => i.status === 'DISETUJUI').length,
-      DITOLAK: items.filter((i) => i.status === 'DITOLAK').length,
-    };
-  }, [items]);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return items.filter((it) => {
-      if (statusFilter !== 'ALL' && it.status !== statusFilter) return false;
-      if (jenisFilter !== 'ALL' && it.jenis_pengantar !== jenisFilter) return false;
-      if (!q) return true;
-      return `${it.no_surat || ''} ${it.nama} ${it.nik_karyawan} ${it.nik_ktp} ${it.site} ${it.faskes_tujuan}`
-        .toLowerCase()
-        .includes(q);
+  // Filter berdasarkan waktu
+  const periodFiltered = useMemo(() => {
+    if (period === 'all') return items;
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return items.filter((i) => {
+      const dt = new Date(i.created_at);
+      if (Number.isNaN(dt.getTime())) return false;
+      if (period === 'today') return dt >= startOfToday;
+      if (period === 'week') {
+        const wAgo = new Date(startOfToday.getTime() - 7 * 86400000);
+        return dt >= wAgo;
+      }
+      if (period === 'month') {
+        return dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear();
+      }
+      return true;
     });
-  }, [items, search, statusFilter, jenisFilter]);
+  }, [items, period]);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return periodFiltered.filter((i) => {
+      if (statusFilter === 'WAITING' && !isWaitingStatus(i.status)) return false;
+      if (statusFilter !== 'ALL' && statusFilter !== 'WAITING' && i.status !== statusFilter) {
+        return false;
+      }
+      if (jenisFilter !== 'ALL' && i.jenis_pengantar !== jenisFilter) return false;
+      if (!q) return true;
+      return (
+        i.nama.toLowerCase().includes(q) ||
+        i.nik_karyawan.toLowerCase().includes(q) ||
+        i.nik_ktp.toLowerCase().includes(q) ||
+        (i.no_surat || '').toLowerCase().includes(q) ||
+        i.faskes_tujuan.toLowerCase().includes(q)
+      );
+    });
+  }, [periodFiltered, statusFilter, jenisFilter, search]);
+
+  // Statistik Mini Dashboard
+  const stats = useMemo(() => {
+    const total = periodFiltered.length;
+    const waiting = periodFiltered.filter((i) => isWaitingStatus(i.status)).length;
+    const done = periodFiltered.filter((i) => i.status === 'DISETUJUI').length;
+    const vendorCounts = new Map<string, number>();
+    for (const i of periodFiltered) {
+      vendorCounts.set(i.faskes_tujuan, (vendorCounts.get(i.faskes_tujuan) || 0) + 1);
+    }
+    const topVendor = Array.from(vendorCounts.entries()).sort((a, b) => b[1] - a[1])[0];
+    return { total, waiting, done, topVendor };
+  }, [periodFiltered]);
+
+  // Deteksi Grup Batch Tersedia (Site + Vendor + Tanggal sama, minimal 2 waiting)
+  const batchGroups = useMemo(() => {
+    const map = new Map<
+      string,
+      { site: string; faskes: string; tanggal: string; items: SuratPengantarItem[] }
+    >();
+    for (const it of items) {
+      if (!isWaitingStatus(it.status)) continue;
+      const kat = kategoriMap.get(it.jenis_pengantar);
+      const fk = it.faskes_id ? faskesMap.get(it.faskes_id) : null;
+      if (kat && !kat.izinkan_batch && !fk?.pakai_template_paket_untuk_followup) continue;
+      const key = `${it.site}||${it.faskes_tujuan}||${it.tanggal_rencana}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          site: it.site,
+          faskes: it.faskes_tujuan,
+          tanggal: it.tanggal_rencana,
+          items: [],
+        });
+      }
+      map.get(key)!.items.push(it);
+    }
+    return Array.from(map.values()).filter((g) => g.items.length >= 2);
+  }, [items, kategoriMap, faskesMap]);
+
+  async function handleGenerateBatch() {
+    if (batchSelectedIds.size < 2) return;
+    setBatchGenerating(true);
+    try {
+      await authFetch('/api/surat-pengantar/batch', {
+        method: 'POST',
+        body: JSON.stringify({ ids: Array.from(batchSelectedIds) }),
+      });
+      setBatchModalGroup(null);
+      setBatchSelectedIds(new Set());
+      setToastMsg({ ok: true, text: 'Surat Pengantar Batch berhasil diterbitkan.' });
+      await loadAll();
+    } catch (e) {
+      setToastMsg({ ok: false, text: e instanceof Error ? e.message : 'Gagal menerbitkan batch.' });
+    } finally {
+      setBatchGenerating(false);
+    }
+  }
+
+  if (!tabelSiap) {
+    return (
+      <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-6 text-xs text-foreground">
+        Tabel modul Surat Pengantar belum tersedia. Jalankan Schema.sql dan Seed_SuratPengantar.sql di database.
+      </div>
+    );
+  }
 
   return (
-    <div className="admin-form-container">
-      <div className="admin-form-inner" style={{ maxWidth: 1120, margin: '0 auto' }}>
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
-          <div>
-            <h1 className="admin-form-title">Surat Pengantar MCU &amp; Follow Up</h1>
-            <p className="admin-form-subtitle">
-              Pengajuan pengantar Pre-Employment, Annual, Spesifik, Retirement &amp; Follow Up Abnormal MCU — Persetujuan berjenjang PIC → HC → QSHE Medic.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => setTab('daftar')}
-              className={tab === 'daftar' ? 'admin-form-btn-primary compact-btn' : 'admin-form-btn-secondary compact-btn'}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-            >
-              <ClipboardList size={13} /> Daftar &amp; Approval ({counts.all})
-            </button>
-            {canCreate && (
-              <button
-                type="button"
-                onClick={() => setTab('ajukan')}
-                className={tab === 'ajukan' ? 'admin-form-btn-primary compact-btn' : 'admin-form-btn-secondary compact-btn'}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-              >
-                <Plus size={13} /> Ajukan Surat Pengantar
-              </button>
-            )}
-          </div>
+    <div
+      className="relative review-mcu-page app-settings-page space-y-4"
+      style={{ overflowY: 'auto', maxHeight: '100%' }}
+    >
+      {/* Header & Navigasi Tab */}
+      <CenteredTabs
+        tabs={[
+          { key: 'daftar', label: 'Daftar Surat', count: items.length },
+          ...(canCreate ? [{ key: 'ajukan' as ActiveTab, label: editingId ? 'Edit Pengajuan' : 'Ajukan Surat' }] : []),
+          { key: 'batch', label: 'Arsip Batch', count: batches.length },
+        ] satisfies CenteredTabItem<ActiveTab>[]}
+        active={tab}
+        onChange={(next) => {
+          if (next === 'ajukan' && tab !== 'ajukan') resetForm();
+          setTab(next);
+        }}
+        ariaLabel="Navigasi Surat Pengantar MCU"
+        compact
+      />
+
+      <div className="app-settings-heading">
+        <div>
+          <h1 className="m-0 text-[15px] font-bold text-foreground">Surat Pengantar MCU &amp; Follow Up</h1>
+          <p className="m-0 text-[11px] text-muted-foreground">
+            Pengajuan dinamis berbasis MoU vendor, matrix standar, dan validasi digital QR.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => void loadAll()}
+          aria-label="Muat ulang data"
+          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
+        >
+          <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
 
-        {!tabelSiap && (
-          <div style={{ padding: '10px 12px', borderRadius: 8, background: 'rgba(217,119,6,0.12)', border: '1px solid rgba(217,119,6,0.35)', fontSize: 11.5, color: '#9a6b00' }}>
-            Tabel <code>surat_pengantar_mcu</code> belum dibuat di Supabase. Jalankan <code>Database/Schema.sql</code> di SQL Editor Supabase terlebih dahulu.
-          </div>
-        )}
-
-        {msg && (
-          <div
-            style={{
-              padding: '9px 12px',
-              borderRadius: 8,
-              fontSize: 11.5,
-              fontWeight: 600,
-              background: msg.kind === 'ok' ? 'rgba(0,184,148,0.12)' : 'rgba(255,45,45,0.1)',
-              border: `1px solid ${msg.kind === 'ok' ? '#00B894' : '#FF2D2D'}`,
-              color: msg.kind === 'ok' ? '#00806a' : '#b3261e',
-            }}
+      {toastMsg && (
+        <div
+          role="status"
+          className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+            toastMsg.ok
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'border-red-500/40 bg-red-500/10 text-red-600'
+          }`}
+        >
+          <span>{toastMsg.text}</span>
+          <button
+            type="button"
+            onClick={() => setToastMsg(null)}
+            aria-label="Tutup notifikasi"
+            className="cursor-pointer p-1"
           >
-            {msg.text}
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center rounded-xl border border-border bg-card py-16 text-xs text-muted-foreground">
+          <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+          Memuat data Surat Pengantar MCU...
+        </div>
+      ) : error ? (
+        <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-6 text-xs text-red-600">
+          {error}
+        </div>
+      ) : null}
+
+      {/* TAB DAFTAR & ANALITIK */}
+      {!loading && !error && tab === 'daftar' && (
+        <div className="space-y-4">
+          {/* Mini Dashboard */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <div className="text-[11px] font-semibold text-muted-foreground">Total Pengajuan</div>
+              <div className="mt-1 text-2xl font-bold text-foreground">{stats.total}</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <div className="text-[11px] font-semibold text-muted-foreground">Menunggu Medic</div>
+              <div className="mt-1 text-2xl font-bold text-amber-600">{stats.waiting}</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <div className="text-[11px] font-semibold text-muted-foreground">Disetujui &amp; Terbit</div>
+              <div className="mt-1 text-2xl font-bold text-emerald-600">{stats.done}</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-3.5">
+              <div className="text-[11px] font-semibold text-muted-foreground">Vendor Terbanyak</div>
+              <div className="mt-1 truncate text-sm font-bold text-foreground">
+                {stats.topVendor ? `${stats.topVendor[0]} (${stats.topVendor[1]})` : '-'}
+              </div>
+            </div>
           </div>
-        )}
 
-        {error && (
-          <div style={{ padding: '9px 12px', borderRadius: 8, background: 'rgba(255,45,45,0.1)', color: '#b3261e', fontSize: 11.5 }}>
-            {error}
-          </div>
-        )}
-
-        {tab === 'ajukan' ? (
-          <form onSubmit={handleSubmit} className="admin-form-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <h2 style={{ fontSize: 13.5, fontWeight: 700, margin: 0 }}>
-                {editingId ? 'Edit Surat Pengantar' : 'Form Pengajuan Surat Pengantar'}
-              </h2>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, cursor: 'pointer', padding: '4px 10px', borderRadius: 8, background: isCalon ? 'rgba(255,77,0,0.1)' : 'var(--muted)', color: isCalon ? '#FF4D00' : 'var(--foreground)' }}>
-                <input
-                  type="checkbox"
-                  checked={isCalon}
-                  onChange={(e) => setIsCalon(e.target.checked)}
-                />
-                <UserPlus size={13} />
-                Calon Karyawan (belum ada di tabel employee)
-              </label>
-            </div>
-
-            {!editingId && (
-              <div>
-                <EmployeeLookupInput
-                  value={lookupQuery}
-                  onChange={setLookupQuery}
-                  onEmployeeFound={handleSelectEmployee}
-                  required={false}
-                  newIdentityLabel="Tambahkan Data"
-                  onNewIdentity={() => {
-                    setIsCalon(true);
-                    const q = lookupQuery.trim();
-                    if (/^\d{16}$/.test(q)) {
-                      setNikKtp(q);
-                      setNama('');
-                    } else if (q && !/^\d+$/.test(q)) {
-                      setNama(q);
-                    }
-                    setNikKaryawan('');
-                  }}
-                  label={<span className="admin-label">Cari Data Karyawan (Auto-Fill dari Tabel Employee)</span>}
-                  placeholder="Ketik NIK, NIK KTP, atau nama karyawan..."
-                />
+          {/* Notifikasi Batch Tersedia untuk Medic */}
+          {isMedic && batchGroups.length > 0 && (
+            <div className="rounded-xl border border-primary/40 bg-primary/5 p-3.5">
+              <div className="mb-2 flex items-center gap-2 text-xs font-bold text-primary">
+                <Layers className="size-4" aria-hidden="true" />
+                {batchGroups.length} Grup Batch Tersedia (Site + Vendor + Tanggal Sama)
               </div>
-            )}
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10 }}>
-              <div>
-                <label className="admin-label">Jenis Surat Pengantar *</label>
-                <select className="admin-input" value={jenis} onChange={(e) => handleJenisChange(e.target.value as JenisPengantar)}>
-                  {JENIS_PENGANTAR_LIST.map((j) => (
-                    <option key={j} value={j}>{JENIS_PENGANTAR_META[j].label}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="admin-label">Site / Batch *</label>
-                {isCalon ? (
-                  <input
-                    type="text"
-                    className="admin-input"
-                    value={site}
-                    onChange={(e) => setSite(e.target.value)}
-                    placeholder="mis. HEAD OFFICE atau Batch 35"
-                    required
-                  />
-                ) : (
-                  <select className="admin-input" value={site} onChange={(e) => setSite(e.target.value)}>
-                    {SITES.map((s) => <option key={s} value={s}>{s}</option>)}
-                    {!SITES.includes(site) && site && <option value={site}>{site}</option>}
-                  </select>
-                )}
-              </div>
-              <div>
-                <label className="admin-label">Tanggal Rencana Pemeriksaan *</label>
-                <input type="date" className="admin-input" value={tanggalRencana} onChange={(e) => setTanggalRencana(e.target.value)} required />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 10 }}>
-              <div>
-                <label className="admin-label">Nama Lengkap *</label>
-                <input type="text" className="admin-input" value={nama} onChange={(e) => setNama(e.target.value)} required placeholder="Nama sesuai KTP" />
-              </div>
-              <div>
-                <label className="admin-label">NIK KTP (Nasional) {isCalon ? '*' : ''}</label>
-                <input type="text" className="admin-input" value={nikKtp} onChange={(e) => setNikKtp(e.target.value)} required={isCalon} placeholder="16 digit NIK KTP" />
-              </div>
-              {!isCalon && (
-                <div>
-                  <label className="admin-label">NIK Karyawan</label>
-                  <input type="text" className="admin-input" value={nikKaryawan} onChange={(e) => setNikKaryawan(e.target.value)} placeholder="NIK internal" />
-                </div>
-              )}
-              <div>
-                <label className="admin-label">{isCalon ? 'Jabatan / Posisi Dilamar' : 'Jabatan'}</label>
-                <input type="text" className="admin-input" value={jabatan} onChange={(e) => setJabatan(e.target.value)} placeholder="mis. Driver / Operator / Mekanik" />
-              </div>
-              <div>
-                <label className="admin-label">Departemen</label>
-                <input type="text" className="admin-input" value={departemen} onChange={(e) => setDepartemen(e.target.value)} placeholder="mis. Operasional / Plant" />
-              </div>
-              <div>
-                <label className="admin-label">Jenis Kelamin</label>
-                <select className="admin-input" value={jenisKelamin} onChange={(e) => setJenisKelamin(e.target.value)}>
-                  <option value="">- Pilih -</option>
-                  <option value="Laki - Laki">Laki - Laki</option>
-                  <option value="Perempuan">Perempuan</option>
-                </select>
-              </div>
-              <div>
-                <label className="admin-label">Usia (Tahun)</label>
-                <input type="number" min={17} max={75} className="admin-input" value={usia} onChange={(e) => setUsia(e.target.value)} placeholder="mis. 32" />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 10 }}>
-              <div>
-                <label className="admin-label">Faskes Rekanan Tujuan *</label>
-                <input type="text" className="admin-input" value={faskes} onChange={(e) => setFaskes(e.target.value)} required placeholder="mis. RS Hermina / Klinik Mitra Sehat" />
-              </div>
-              {jenis === 'FOLLOW_UP' && (
-                <div>
-                  <label className="admin-label">Tanggal MCU Sebelumnya</label>
-                  <input type="date" className="admin-input" value={tglMcu} onChange={(e) => setTglMcu(e.target.value)} />
-                </div>
-              )}
-            </div>
-
-            {jenis === 'FOLLOW_UP' ? (
-              <div>
-                <label className="admin-label">Temuan Nilai Abnormal (Kolom Kiri Surat Follow Up)</label>
-                <textarea
-                  className="admin-input"
-                  style={{ height: 68, padding: '8px 10px' }}
-                  value={parameterAbnormal}
-                  onChange={(e) => setParameterAbnormal(e.target.value)}
-                  placeholder="Contoh: TD : 150/95 mmHg, GDP : 148 mg/dL, Visus Jauh OD : 6/20 OS : 6/15"
-                />
-              </div>
-            ) : (
-              <div>
-                <label className="admin-label">Paket / Item Pemeriksaan (1 baris per item)</label>
-                <textarea
-                  className="admin-input"
-                  style={{ height: 96, padding: '8px 10px' }}
-                  value={paketText}
-                  onChange={(e) => setPaketText(e.target.value)}
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="admin-label">Catatan Pengaju (PIC)</label>
-              <input type="text" className="admin-input" value={catatanPic} onChange={(e) => setCatatanPic(e.target.value)} placeholder="Catatan tambahan untuk HC / QSHE Medic (opsional)" />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => setTab('daftar')} className="admin-form-btn-secondary">
-                Batal
-              </button>
-              <button type="submit" disabled={saving} className="admin-form-btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                {saving ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                {saving ? 'Mengirim...' : 'Kirim Pengajuan ke HC'}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="admin-form-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {/* Segmented Status Filter */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'inline-flex', flexWrap: 'wrap', maxWidth: '100%', gap: 4, padding: 3, borderRadius: 8, background: 'var(--muted)', border: '1px solid var(--border)' }}>
-                {[
-                  { key: 'ALL', label: `Semua (${counts.all})` },
-                  { key: 'MENUNGGU_HC', label: `Menunggu HC (${counts.MENUNGGU_HC})` },
-                  { key: 'MENUNGGU_QSHE', label: `Menunggu QSHE (${counts.MENUNGGU_QSHE})` },
-                  { key: 'DISETUJUI', label: `Disetujui (${counts.DISETUJUI})` },
-                  { key: 'DITOLAK', label: `Ditolak (${counts.DITOLAK})` },
-                ].map((s) => (
+              <div className="flex flex-wrap gap-2">
+                {batchGroups.map((g) => (
                   <button
-                    key={s.key}
+                    key={`${g.site}-${g.faskes}-${g.tanggal}`}
                     type="button"
-                    onClick={() => setStatusFilter(s.key)}
-                    style={{
-                      border: 'none',
-                      borderRadius: 6,
-                      padding: '4px 10px',
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      background: statusFilter === s.key ? 'var(--card)' : 'transparent',
-                      color: statusFilter === s.key ? '#FF4D00' : 'var(--muted-foreground)',
+                    onClick={() => {
+                      setBatchModalGroup(g);
+                      setBatchSelectedIds(new Set(g.items.map((x) => x.id)));
                     }}
+                    className="min-h-[40px] cursor-pointer rounded-lg border border-primary/40 bg-card px-3 text-left text-xs hover:bg-primary/10"
                   >
-                    {s.label}
+                    <span className="font-bold text-foreground">{g.site}</span> | {g.faskes} ({fmtTanggal(g.tanggal)}){' '}
+                    <span className="ml-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+                      {g.items.length} orang
+                    </span>
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => void load()} disabled={loading} className="mcu-dashboard-refresh" style={{ height: 30 }}>
-                <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh
-              </button>
             </div>
+          )}
 
-            {/* Search & Jenis filter */}
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 200px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', height: 32, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--background)' }}>
-                <Search size={13} style={{ color: 'var(--muted-foreground)', flexShrink: 0 }} />
+          {/* Filter Bar */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari Nama, NIK, No. Surat, atau Vendor..."
+                aria-label="Cari pengajuan"
+                className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs text-foreground"
+              />
+            </div>
+            <select
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as TimePeriod)}
+              aria-label="Filter periode"
+              className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+            >
+              <option value="all">Semua Waktu</option>
+              <option value="today">Hari Ini</option>
+              <option value="week">7 Hari Terakhir</option>
+              <option value="month">Bulan Ini</option>
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter status"
+              className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+            >
+              <option value="ALL">Semua Status</option>
+              <option value="WAITING">Menunggu Persetujuan</option>
+              <option value="DISETUJUI">Disetujui</option>
+              <option value="DITOLAK">Ditolak</option>
+            </select>
+            <select
+              value={jenisFilter}
+              onChange={(e) => setJenisFilter(e.target.value)}
+              aria-label="Filter kategori"
+              className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+            >
+              <option value="ALL">Semua Kategori</option>
+              {kategoriList.map((k) => (
+                <option key={k.kode} value={k.kode}>
+                  {k.nama_label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* List Pengajuan */}
+          {filteredItems.length === 0 ? (
+            <div className="rounded-xl border border-border bg-card p-10 text-center text-xs text-muted-foreground">
+              Tidak ada pengajuan surat pengantar yang sesuai filter.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredItems.map((item) => {
+                const stMeta =
+                  STATUS_PENGANTAR_META[item.status as StatusSuratPengantar] ||
+                  STATUS_PENGANTAR_META.MENUNGGU_MEDIC;
+                const katObj = kategoriMap.get(item.jenis_pengantar);
+                const waiting = isWaitingStatus(item.status);
+                const isOwnerWaiting = item.created_by === user?.id && waiting;
+                const canEditItem = isMedic || isOwnerWaiting;
+                const canDeleteItem = isMedic || isOwnerWaiting;
+
+                return (
+                  <article
+                    key={item.id}
+                    className="rounded-xl border border-border bg-card p-4 transition-colors"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (item.no_surat) {
+                              void navigator.clipboard.writeText(item.no_surat);
+                              setToastMsg({ ok: true, text: `Nomor surat ${item.no_surat} disalin.` });
+                            }
+                          }}
+                          className="cursor-pointer font-mono text-xs font-bold text-primary hover:underline"
+                          title="Salin nomor surat"
+                        >
+                          {item.no_surat || 'DRAFT (BELUM TERBIT)'}
+                        </button>
+                        <span
+                          className="rounded px-2 py-0.5 text-[10px] font-bold"
+                          style={{ color: stMeta.color, backgroundColor: stMeta.bg }}
+                        >
+                          {stMeta.label}
+                        </span>
+                        <span className="rounded border border-border bg-muted/40 px-2 py-0.5 text-[10px] font-semibold text-foreground">
+                          {katObj?.short_label || item.jenis_pengantar}
+                        </span>
+                        {item.is_mutasi && (
+                          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                            MUTASI: {item.site_asal} -&gt; {item.site_tujuan}
+                          </span>
+                        )}
+                        {item.override_duplikat && (
+                          <span className="rounded bg-red-500/15 px-2 py-0.5 text-[10px] font-bold text-red-600">
+                            Override Duplikat
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const n = item.nik_karyawan || item.nik_ktp;
+                          if (n) {
+                            void navigator.clipboard.writeText(n);
+                            setToastMsg({ ok: true, text: `NIK ${n} disalin.` });
+                          }
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-background px-2 py-1 text-[11px] font-mono text-muted-foreground hover:text-foreground"
+                      >
+                        <Copy className="size-3" aria-hidden="true" />
+                        {item.nik_karyawan || item.nik_ktp || '-'}
+                      </button>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-foreground">
+                          {item.nama}{' '}
+                          {item.usia ? (
+                            <span className="text-xs font-normal text-muted-foreground">({item.usia} Th)</span>
+                          ) : null}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          {item.jabatan || '-'} | {item.site} {item.client ? `(${item.client})` : ''}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Vendor: <strong className="text-foreground">{item.faskes_tujuan}</strong> | Rencana:{' '}
+                          <strong className="text-foreground">{fmtTanggal(item.tanggal_rencana)}</strong> |{' '}
+                          {item.metode_pembayaran}
+                        </p>
+                      </div>
+
+                      <div className="text-xs text-muted-foreground space-y-1">
+                        {item.paket_nama && (
+                          <div>
+                            Paket: <strong className="text-foreground">{item.paket_nama}</strong>
+                          </div>
+                        )}
+                        {item.parameter_tambahan && (
+                          <div>
+                            Pemeriksaan Tambahan:{' '}
+                            <strong className="text-foreground">{item.parameter_tambahan}</strong>
+                          </div>
+                        )}
+                        {item.parameter_abnormal && (
+                          <div>
+                            Temuan Abnormal: <strong className="text-foreground">{item.parameter_abnormal}</strong>
+                          </div>
+                        )}
+                        {item.dokter_rujukan && item.dokter_rujukan.length > 0 && (
+                          <div>
+                            Dokter Rujukan:{' '}
+                            <strong className="text-foreground">{formatDokterRujukan(item.dokter_rujukan)}</strong>
+                          </div>
+                        )}
+                        <div>Pemohon: {item.created_by_name || '-'}</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isMedic && waiting && (
+                          <Button
+                            type="button"
+                            onClick={() => {
+                              setApprovalItem(item);
+                              setApprovalNote('');
+                            }}
+                            className="min-h-[40px] text-xs"
+                          >
+                            <CheckCircle2 className="mr-1.5 size-4" aria-hidden="true" />
+                            Proses Persetujuan
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void printSingle(item)}
+                          className="min-h-[40px] text-xs"
+                        >
+                          <Printer className="mr-1.5 size-4" aria-hidden="true" />
+                          Cetak / PDF
+                        </Button>
+                        {item.status === 'DISETUJUI' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => handleShareWa(item)}
+                            className="min-h-[40px] text-xs text-emerald-600"
+                          >
+                            <MessageCircle className="mr-1.5 size-4" aria-hidden="true" />
+                            WhatsApp
+                          </Button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {canEditItem && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => startEdit(item)}
+                            className="min-h-[40px] text-xs"
+                          >
+                            <Edit2 className="mr-1 size-3.5" aria-hidden="true" />
+                            Edit
+                          </Button>
+                        )}
+                        {canDeleteItem && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => void handleDelete(item)}
+                            className="min-h-[40px] text-xs text-red-600 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="mr-1 size-3.5" aria-hidden="true" />
+                            Hapus
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB AJUKAN / EDIT */}
+      {!loading && !error && tab === 'ajukan' && (
+        <div className="rounded-xl border border-border bg-card p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <h2 className="text-sm font-bold text-foreground">
+              {editingId ? 'Edit Pengajuan Surat Pengantar' : 'Form Pengajuan Surat Pengantar MCU'}
+            </h2>
+            {editingId && (
+              <Button type="button" variant="outline" onClick={resetForm} className="min-h-[40px] text-xs">
+                Batal Edit
+              </Button>
+            )}
+          </div>
+
+          {/* Lookup NIK / Nama (standar EmployeeLookupInput) */}
+          <div className="rounded-lg border border-border bg-muted/20 p-3.5 space-y-3">
+            <EmployeeLookupInput
+              label="Cari Identitas Karyawan (NIK KTP / NIK Karyawan / Nama)"
+              value={lookupQ}
+              onChange={setLookupQ}
+              onEmployeeFound={(emp) => void handleEmployeeSelected(emp)}
+              onNewIdentity={() => {
+                setIdentityUnlocked(true);
+                setIsCalon(true);
+                setEmpStatus('Calon');
+                setRecentHistory([]);
+              }}
+              newIdentityLabel="+ Input Manual (Calon Karyawan)"
+              placeholder="Ketik NIK KTP, NIK Karyawan, atau Nama Karyawan..."
+            />
+
+            {/* Peringatan Riwayat N Hari Terakhir */}
+            {recentHistory.length > 0 && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="size-4" aria-hidden="true" />
+                  Riwayat Pengajuan MCU ({config.riwayat_hari} Hari Terakhir)
+                </div>
+                {recentHistory.map((h) => (
+                  <div key={h.id} className="text-[11px] text-foreground">
+                    {fmtTanggal(h.created_at)} | <strong>{h.jenis_pengantar}</strong> di {h.faskes_tujuan} (
+                    {h.status}) - Pemohon: {h.created_by_name || '-'}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Identitas Karyawan */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Nama Lengkap *</label>
                 <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari nama, no. surat, NIK, site, faskes..."
-                  style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: 11.5, width: '100%', color: 'var(--foreground)' }}
+                  type="text"
+                  value={nama}
+                  disabled={!identityUnlocked && Boolean(nikKaryawan)}
+                  onChange={(e) => setNama(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs disabled:opacity-60"
                 />
               </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">NIK Karyawan</label>
+                <input
+                  type="text"
+                  value={nikKaryawan}
+                  disabled={!identityUnlocked && Boolean(nikKaryawan)}
+                  onChange={(e) => setNikKaryawan(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">NIK KTP</label>
+                <input
+                  type="text"
+                  value={nikKtp}
+                  disabled={!identityUnlocked && Boolean(nikKtp)}
+                  onChange={(e) => setNikKtp(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Jabatan</label>
+                <input
+                  type="text"
+                  value={jabatan}
+                  disabled={!identityUnlocked && Boolean(nikKaryawan)}
+                  onChange={(e) => setJabatan(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Site Kerja *</label>
+                <select
+                  value={site}
+                  onChange={(e) => setSite(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs"
+                >
+                  {siteList.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                  {site && !siteList.includes(site) && <option value={site}>{site}</option>}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Client / User</label>
+                <input
+                  type="text"
+                  value={client}
+                  onChange={(e) => setClient(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Toggle Mutasi */}
+            <div className="pt-1">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-foreground">
+                <input
+                  type="checkbox"
+                  checked={isMutasi}
+                  onChange={(e) => {
+                    const chk = e.target.checked;
+                    setIsMutasi(chk);
+                    if (chk) setSiteAsal(site);
+                  }}
+                  className="size-4 accent-primary"
+                />
+                Mutasi Karyawan
+              </label>
+              {isMutasi && (
+                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Site Asal</label>
+                    <input
+                      type="text"
+                      value={siteAsal}
+                      readOnly
+                      className="h-10 w-full rounded-lg border border-dashed border-border bg-muted/40 px-3 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Site Tujuan *</label>
+                    <select
+                      value={siteTujuan}
+                      onChange={(e) => setSiteTujuan(e.target.value)}
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs"
+                    >
+                      <option value="">Pilih Site Tujuan</option>
+                      {siteList.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+            {/* Kategori, Vendor, Paket & Selisih */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Kategori MCU *</label>
               <select
-                value={jenisFilter}
-                onChange={(e) => setJenisFilter(e.target.value)}
-                className="admin-input"
-                style={{ flex: '0 1 210px', minWidth: 140, height: 32 }}
+                value={jenisKode}
+                onChange={(e) => handleSelectKategori(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
               >
-                <option value="ALL">Semua Jenis Pengantar</option>
-                {JENIS_PENGANTAR_LIST.map((j) => (
-                  <option key={j} value={j}>{JENIS_PENGANTAR_META[j].short}</option>
+                {availableKategoris.map((k) => (
+                  <option key={k.kode} value={k.kode}>
+                    {k.nama_label}
+                  </option>
                 ))}
               </select>
             </div>
-
-            {loading ? (
-              <div style={{ padding: 28, textAlign: 'center', color: 'var(--muted-foreground)', fontSize: 12 }}>
-                <Loader2 className="size-4 animate-spin inline mr-1" /> Memuat daftar pengajuan…
-              </div>
-            ) : filtered.length === 0 ? (
-              <div style={{ padding: 28, textAlign: 'center', color: 'var(--muted-foreground)', fontSize: 12 }}>
-                Belum ada pengajuan surat pengantar pada filter ini.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {filtered.map((item) => {
-                  const jMeta = JENIS_PENGANTAR_META[item.jenis_pengantar];
-                  const sMeta = STATUS_PENGANTAR_META[item.status];
-                  const showHcBtn = item.status === 'MENUNGGU_HC' && canApproveHc;
-                  const showQsheBtn = item.status === 'MENUNGGU_QSHE' && isQsheMedic;
-
-                  return (
-                    <div
-                      key={item.id}
-                      style={{
-                        border: '1px solid var(--border)',
-                        borderRadius: 10,
-                        padding: '10px 12px',
-                        background: 'var(--background)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 5, background: `${jMeta.badgeColor}18`, color: jMeta.badgeColor, border: `1px solid ${jMeta.badgeColor}40` }}>
-                            {jMeta.short}
-                          </span>
-                          {item.is_calon_karyawan && (
-                            <span style={{ fontSize: 9.5, fontWeight: 700, padding: '2px 6px', borderRadius: 5, background: 'rgba(255,77,0,0.1)', color: '#FF4D00' }}>
-                              Calon Karyawan
-                            </span>
-                          )}
-                          <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 5, background: sMeta.bg, color: sMeta.color }}>
-                            {sMeta.label}
-                          </span>
-                          {item.no_surat && (
-                            <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--foreground)' }}>
-                              {item.no_surat}
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>
-                          Rencana: <b>{fmtTanggal(item.tanggal_rencana)}</b>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
-                        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--foreground)' }}>
-                            {item.nama}
-                            <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--muted-foreground)', marginLeft: 6 }}>
-                              ({item.nik_karyawan || item.nik_ktp})
-                            </span>
-                          </div>
-                          <div style={{ fontSize: 11, color: 'var(--muted-foreground)', marginTop: 2 }}>
-                            {item.jabatan || '-'} · {item.departemen || '-'} · <b>{item.site}</b> → <b>{item.faskes_tujuan}</b>
-                          </div>
-                          {item.parameter_abnormal && (
-                            <div style={{ fontSize: 10.5, color: '#b91c1c', marginTop: 4, background: 'rgba(239,68,68,0.08)', padding: '4px 8px', borderRadius: 6 }}>
-                              <b>Temuan Abnormal:</b> {item.parameter_abnormal}
-                            </div>
-                          )}
-                          <div style={{ fontSize: 10, color: 'var(--muted-foreground)', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                            <span>Diajukan: <b>{item.created_by_name || '-'}</b></span>
-                            {item.hc_status && (
-                              <span>HC: <b style={{ color: item.hc_status === 'DISETUJUI' ? '#00806a' : '#FF2D2D' }}>{item.hc_status}</b> ({item.hc_by_name})</span>
-                            )}
-                            {item.qshe_status && (
-                              <span>QSHE: <b style={{ color: item.qshe_status === 'DISETUJUI' ? '#00806a' : '#FF2D2D' }}>{item.qshe_status}</b> ({item.qshe_by_name})</span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                          {showHcBtn && (
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setApprovalTarget({ item, stage: 'hc' });
-                                setApprovalNote('');
-                              }}
-                              style={{ height: 30, fontSize: 11, background: '#0284c7', color: '#fff' }}
-                            >
-                              <FileCheck2 size={13} className="mr-1" /> Proses Persetujuan HC
-                            </Button>
-                          )}
-                          {showQsheBtn && (
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setApprovalTarget({ item, stage: 'qshe' });
-                                setApprovalNote('');
-                                setApprovalAbnormal(item.parameter_abnormal || '');
-                              }}
-                              style={{ height: 30, fontSize: 11, background: '#FF4D00', color: '#fff' }}
-                            >
-                              <CheckCircle2 size={13} className="mr-1" /> Proses Persetujuan QSHE
-                            </Button>
-                          )}
-                          {item.status === 'DISETUJUI' && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => void handlePrint(item)}
-                              style={{ height: 30, fontSize: 11 }}
-                            >
-                              <Printer size={13} className="mr-1" /> Cetak Surat
-                            </Button>
-                          )}
-                          {canEdit && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleStartEdit(item)}
-                              style={{ height: 30, fontSize: 11 }}
-                              title="Edit Surat (HC / QSHE Medic)"
-                            >
-                              <Edit2 size={13} className="mr-1" /> Edit
-                            </Button>
-                          )}
-                          {canDelete && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => void handleDelete(item)}
-                              style={{ height: 30, fontSize: 11, color: '#FF2D2D', borderColor: 'rgba(255,45,45,0.35)' }}
-                              title="Hapus Surat (Khusus Superuser)"
-                            >
-                              <Trash2 size={13} className="mr-1" /> Hapus
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Modal Approval HC / QSHE Medic */}
-        {approvalTarget && (
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              background: 'rgba(0,0,0,0.45)',
-              zIndex: 9999,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: 12,
-            }}
-          >
-            <div className="admin-form-card" style={{ width: '100%', maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h3 style={{ margin: 0, fontSize: 14, fontWeight: 800 }}>
-                  {approvalTarget.stage === 'hc' ? 'Persetujuan HC (Human Capital)' : 'Persetujuan QSHE Medic & Penerbitan Surat'}
-                </h3>
-                <button type="button" onClick={() => setApprovalTarget(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted-foreground)' }}>
-                  <X size={16} />
-                </button>
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--muted-foreground)' }}>
-                Subjek: <b style={{ color: 'var(--foreground)' }}>{approvalTarget.item.nama}</b> · {JENIS_PENGANTAR_META[approvalTarget.item.jenis_pengantar].short} · {approvalTarget.item.faskes_tujuan}
-              </div>
-
-              {approvalTarget.stage === 'qshe' && approvalTarget.item.jenis_pengantar === 'FOLLOW_UP' && (
-                <div>
-                  <label className="admin-label">Review / Koreksi Temuan Abnormal (Opsional)</label>
-                  <textarea
-                    className="admin-input"
-                    style={{ height: 68, padding: '8px 10px' }}
-                    value={approvalAbnormal}
-                    onChange={(e) => setApprovalAbnormal(e.target.value)}
-                  />
-                </div>
-              )}
-
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Vendor / Faskes MCU *</label>
+              <select
+                value={isFaskesLain ? '__LAIN__' : faskesId}
+                onChange={(e) => handleSelectFaskes(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
+              >
+                <option value="">Pilih Vendor Rekanan</option>
+                {faskesList.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.nama}
+                  </option>
+                ))}
+                <option value="__LAIN__">Faskes Lain (Input Manual)</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Rencana Tanggal MCU *</label>
+              <input
+                type="date"
+                value={tanggalRencana}
+                onChange={(e) => setTanggalRencana(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
+              />
+            </div>
+            {isFaskesLain && (
               <div>
-                <label className="admin-label">Catatan Persetujuan / Alasan Penolakan</label>
-                <textarea
-                  className="admin-input"
-                  style={{ height: 64, padding: '8px 10px' }}
-                  value={approvalNote}
-                  onChange={(e) => setApprovalNote(e.target.value)}
-                  placeholder="Wajib diisi jika menolak pengajuan"
+                <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Nama Faskes Lain *</label>
+                <input
+                  type="text"
+                  value={faskesNama}
+                  onChange={(e) => setFaskesNama(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
                 />
               </div>
+            )}
+            <div className={isFaskesLain ? '' : 'lg:col-span-2'}>
+              <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Alamat Klinik</label>
+              <input
+                type="text"
+                value={alamatFaskes}
+                onChange={(e) => setAlamatFaskes(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Metode Pembayaran</label>
+              <select
+                value={metodePembayaran}
+                onChange={(e) => setMetodePembayaran(e.target.value)}
+                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
+              >
+                {config.metode_pembayaran.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-                <button
+          {/* Mode Follow Up vs Mode Paket/Manual */}
+          {isFollowUpMode ? (
+            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3.5">
+              <div className="text-xs font-bold text-foreground">Detail Rujukan Follow Up</div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                  Pilih Dokter Rujukan ({formatDokterRujukan(dokterSelected) || 'Belum dipilih'})
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {dokterList.map((d) => {
+                    const active = dokterSelected.includes(d.nama_gelar);
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() =>
+                          setDokterSelected((prev) =>
+                            active ? prev.filter((x) => x !== d.nama_gelar) : [...prev, d.nama_gelar],
+                          )
+                        }
+                        className={`min-h-[36px] cursor-pointer rounded-lg border px-2.5 text-xs ${
+                          active
+                            ? 'border-primary bg-primary text-primary-foreground'
+                            : 'border-border bg-card text-foreground'
+                        }`}
+                      >
+                        {d.nama_gelar}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Temuan MCU (Nilai Abnormal)</label>
+                  <textarea
+                    rows={3}
+                    value={parameterAbnormal}
+                    onChange={(e) => setParameterAbnormal(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Pemeriksaan Tambahan</label>
+                  <textarea
+                    rows={3}
+                    value={parameterTambahan}
+                    onChange={(e) => setParameterTambahan(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-foreground">
+                  Paket Vendor &amp; Selisih Pemeriksaan
+                  {selisihEngine.matchedMatrices.length > 0 && (
+                    <span className="ml-2 font-normal text-primary">
+                      (Matrix cocok: {selisihEngine.matchedMatrices.join(', ')})
+                    </span>
+                  )}
+                </div>
+                {selectedKategori?.izinkan_manual_checklist && (
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setModePemeriksaan('PAKET')}
+                      className={`min-h-[36px] cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
+                        modePemeriksaan === 'PAKET'
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-card text-foreground'
+                      }`}
+                    >
+                      Mode Paket
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModePemeriksaan('MANUAL');
+                        setClModalOpen(true);
+                      }}
+                      className={`min-h-[36px] cursor-pointer rounded-lg border px-3 text-xs font-semibold ${
+                        modePemeriksaan === 'MANUAL'
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border bg-card text-foreground'
+                      }`}
+                    >
+                      <ClipboardList className="mr-1 inline size-3.5" />
+                      Checklist Manual
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {modePemeriksaan === 'PAKET' ? (
+                <div className="space-y-3">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                      Paket MoU Vendor {vendorPaketsForSelected.length > 0 ? '(Rekomendasi Otomatis)' : ''}
+                    </label>
+                    {vendorPaketsForSelected.length > 0 ? (
+                      <select
+                        value={paketVendorId}
+                        onChange={(e) => setPaketVendorId(e.target.value)}
+                        className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
+                      >
+                        {vendorPaketsForSelected.map((vp) => (
+                          <option key={vp.id} value={vp.id}>
+                            {vp.nama_paket} ({vp.parameter_ids.length} parameter)
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={paketNama}
+                        onChange={(e) => setPaketNama(e.target.value)}
+                        placeholder="Nama paket MCU (opsional)"
+                        className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs"
+                      />
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                        Daftar Pemeriksaan dalam Paket
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={paketText}
+                        onChange={(e) => setPaketText(e.target.value)}
+                        placeholder="Daftar item pemeriksaan dalam paket (1 baris 1 item)"
+                        className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                        Pemeriksaan Tambahan (Selisih Matrix - Paket)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={parameterTambahan}
+                        onChange={(e) => setParameterTambahan(e.target.value)}
+                        placeholder="Terisi otomatis jika ada selisih kebutuhan di luar paket vendor..."
+                        className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">Catatan PIC</label>
+                    <textarea
+                      rows={3}
+                      value={catatanPic}
+                      onChange={(e) => setCatatanPic(e.target.value)}
+                      placeholder="Catatan tambahan untuk klinik atau Medic (opsional)"
+                      className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3">
+                  <span className="text-xs text-foreground">
+                    Mode Checklist Manual: <strong>{checklistIds.length} parameter</strong> dipilih.
+                  </span>
+                  <Button type="button" variant="outline" onClick={() => setClModalOpen(true)} className="min-h-[40px] text-xs">
+                    Ubah Checklist Parameter
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Soft-Block Peringatan Duplikat */}
+          {dupConflictMsg && (
+            <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 space-y-2">
+              <div className="text-xs font-bold text-red-600">{dupConflictMsg}</div>
+              {canOverrideDup && (
+                <div className="space-y-2 pt-1">
+                  <input
+                    type="text"
+                    value={alasanOverride}
+                    onChange={(e) => setAlasanOverride(e.target.value)}
+                    placeholder="Alasan wajib diisi oleh Medic/Superuser untuk melanjutkan pengajuan ulang..."
+                    className="h-10 w-full rounded-lg border border-red-500/40 bg-background px-3 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => void handleSubmit(true)}
+                    disabled={saving || !alasanOverride.trim()}
+                    className="min-h-[44px] bg-red-600 text-white hover:bg-red-700"
+                  >
+                    Tetap Ajukan (Override Medic)
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setTab('daftar')} className="h-9 rounded-lg px-4 text-xs font-semibold">
+              Batal
+            </Button>
+            <Button type="button" onClick={() => void handleSubmit(false)} disabled={saving} className="h-9 rounded-lg px-4 text-xs font-semibold">
+              <Send className="mr-1.5 size-3.5" aria-hidden="true" />
+              {saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Kirim Pengajuan'}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB ARSIP BATCH */}
+      {!loading && !error && tab === 'batch' && (
+        <div className="space-y-3">
+          {batches.length === 0 ? (
+            <div className="rounded-xl border border-border bg-card p-10 text-center text-xs text-muted-foreground">
+              Belum ada Surat Pengantar Batch yang diterbitkan.
+            </div>
+          ) : (
+            batches.map((b) => {
+              const count = items.filter((i) => i.batch_id === b.id).length;
+              return (
+                <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+                  <div>
+                    <div className="text-xs font-bold text-primary">{b.no_surat}</div>
+                    <div className="mt-1 text-sm font-bold text-foreground">
+                      {b.site} | {b.faskes_tujuan}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Tanggal MCU: {fmtTanggal(b.tanggal_rencana)} | {count} peserta | Disetujui oleh {b.qshe_by_name || '-'}
+                    </div>
+                  </div>
+                  <Button type="button" variant="outline" onClick={() => void printBatch(b)} className="min-h-[44px] text-xs">
+                    <Printer className="mr-1.5 size-4" aria-hidden="true" />
+                    Cetak Lampiran Batch
+                  </Button>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Modal Persetujuan Medic */}
+      {approvalItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="approval-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          onClick={() => setApprovalItem(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-border bg-card p-4 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 id="approval-modal-title" className="text-sm font-bold text-foreground">
+                Persetujuan Medic: {approvalItem.nama}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setApprovalItem(null)}
+                aria-label="Tutup modal persetujuan"
+                className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg border border-border"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {approvalItem.faskes_tujuan} | {fmtTanggal(approvalItem.tanggal_rencana)}
+            </p>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+                Catatan (Wajib diisi jika menolak)
+              </label>
+              <textarea
+                rows={3}
+                value={approvalNote}
+                onChange={(e) => setApprovalNote(e.target.value)}
+                className="w-full rounded-lg border border-border bg-background p-2.5 text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={approving}
+                onClick={() => void handleApproveReject('medic_reject')}
+                className="min-h-[44px] text-red-600"
+              >
+                <XCircle className="mr-1.5 size-4" />
+                Tolak
+              </Button>
+              <Button
+                type="button"
+                disabled={approving}
+                onClick={() => void handleApproveReject('medic_approve')}
+                className="min-h-[44px]"
+              >
+                <CheckCircle2 className="mr-1.5 size-4" />
+                Setujui &amp; Terbitkan Nomor
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Batch Selection */}
+      {batchModalGroup && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="batch-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          onClick={() => setBatchModalGroup(null)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
+              <div>
+                <h3 id="batch-modal-title" className="text-sm font-bold text-foreground">
+                  Buat Surat Pengantar Batch - {batchModalGroup.site}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {batchModalGroup.faskes} | {fmtTanggal(batchModalGroup.tanggal)} (Pilih minimal 2 peserta)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBatchModalGroup(null)}
+                aria-label="Tutup modal batch"
+                className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-lg border border-border"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {batchModalGroup.items.map((it) => {
+                const checked = batchSelectedIds.has(it.id);
+                return (
+                  <label
+                    key={it.id}
+                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-xs ${
+                      checked ? 'border-primary bg-primary/5' : 'border-border bg-background'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => {
+                        setBatchSelectedIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(it.id)) next.delete(it.id);
+                          else next.add(it.id);
+                          return next;
+                        });
+                      }}
+                      className="mt-0.5 size-4 accent-primary"
+                    />
+                    <div className="flex-1">
+                      <div className="font-bold text-foreground">
+                        {it.nama} ({it.nik_karyawan || it.nik_ktp})
+                      </div>
+                      <div className="text-muted-foreground">
+                        {it.jabatan || '-'} | {kategoriMap.get(it.jenis_pengantar)?.short_label || it.jenis_pengantar} |{' '}
+                        {it.metode_pembayaran}
+                      </div>
+                      {(it.paket_nama || it.parameter_tambahan) && (
+                        <div className="mt-0.5 text-[11px] text-foreground">
+                          {it.paket_nama} {it.parameter_tambahan ? `+ ${it.parameter_tambahan}` : ''}
+                        </div>
+                      )}
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="flex items-center justify-between border-t border-border px-4 py-3">
+              <span className="text-xs font-semibold text-muted-foreground">
+                {batchSelectedIds.size} peserta dipilih
+              </span>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => setBatchModalGroup(null)} className="min-h-[44px]">
+                  Batal
+                </Button>
+                <Button
                   type="button"
-                  disabled={approving}
-                  onClick={() => void handleApprovalAction(false)}
-                  style={{ padding: '7px 14px', borderRadius: 8, border: '1px solid #FF2D2D', background: 'rgba(255,45,45,0.08)', color: '#FF2D2D', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                  disabled={batchSelectedIds.size < 2 || batchGenerating}
+                  onClick={() => void handleGenerateBatch()}
+                  className="min-h-[44px]"
                 >
-                  <XCircle size={13} /> Tolak
-                </button>
-                <button
-                  type="button"
-                  disabled={approving}
-                  onClick={() => void handleApprovalAction(true)}
-                  className="admin-form-btn-primary"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                >
-                  {approving ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
-                  {approvalTarget.stage === 'hc' ? 'Setujui & Teruskan ke QSHE' : 'Setujui & Terbitkan Nomor Surat'}
-                </button>
+                  {batchGenerating ? 'Menerbitkan...' : 'Terbitkan Surat Batch'}
+                </Button>
               </div>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Modal Checklist Parameter Manual */}
+      <ParameterChecklistModal
+        open={clModalOpen}
+        title="Checklist Parameter Pemeriksaan MCU"
+        subtitle={nama ? `Peserta: ${nama} (${nikKaryawan || nikKtp || '-'})` : undefined}
+        parameters={paramList}
+        selectedIds={checklistIds}
+        writeInValues={writeInValues}
+        onClose={() => setClModalOpen(false)}
+        onSave={(ids, wi) => {
+          setChecklistIds(ids);
+          setWriteInValues(wi);
+          const names = ids
+            .map((id) => {
+              const p = paramList.find((x) => x.id === id);
+              if (!p) return '';
+              if (p.is_write_in && wi[id]?.trim()) {
+                return (p.write_in_template || 'Kadar ({val}) Dalam Darah').replace('{val}', wi[id].trim());
+              }
+              return p.nama_parameter;
+            })
+            .filter(Boolean);
+          setPaketText(names.join('\n'));
+          setClModalOpen(false);
+        }}
+      />
     </div>
   );
 }

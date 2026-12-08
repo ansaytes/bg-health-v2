@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 // Halaman Administrator > Hearing Conservation (panel "Evaluasi Audiometri & STS").
 // Membaca audiometri dari Record MCU (acr_*/acl_*), menetapkan baseline, mendeteksi STS, dan mengelola tindak lanjut STS.
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -48,22 +48,19 @@ export default function HcAudiometriEval() {
   const t = new Date().toISOString().slice(0, 10);
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         <div style={{ marginBottom: 8 }}>
           <h1 className="admin-form-title">Evaluasi Audiometri & STS</h1>
-          <p className="admin-form-subtitle">Karyawan Kategori A/B. Derajat gangguan (WHO) = rata-rata 500/1000/2000/4000 Hz per telinga, dibulatkan ke bilangan bulat terdekat; derajat karyawan = telinga yang lebih baik. STS = geser rata-rata 2000/3000/4000 Hz ≥ 10 dB terhadap baseline, per telinga.</p>
+          <p className="admin-form-subtitle">Evaluasi derajat WHO &amp; pergeseran ambang dengar (STS â‰¥ 10 dB) karyawan Kategori A/B.</p>
         </div>
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
-        <p style={{ fontSize: 11, color: 'var(--muted-foreground)', margin: '0 0 10px' }}>
-          Catatan: audiogram yang tidak lengkap (standar vendor 500–8000 Hz, 14 titik) hanya diberi tanda <b>TIDAK LENGKAP</b>. Data tetap dievaluasi, dapat ditetapkan sebagai baseline, dan dapat dilanjutkan ke tindak lanjut STS; frekuensi yang kosong tidak ikut dihitung.
-        </p>
         <div className="kunjungan-filter-bar" style={{ marginBottom: 12 }}>
           <select className="admin-filter-select" value={site} onChange={(e) => setSite(e.target.value)}><option value="">Semua site</option>{SITES.map((s) => <option key={s}>{s}</option>)}</select>
           <select className="admin-filter-select" value={kat} onChange={(e) => setKat(e.target.value)}><option value="">Kategori A & B</option><option value="A">Kategori A</option><option value="B">Kategori B</option></select>
           <select className="admin-filter-select" value={only} onChange={(e) => setOnly(e.target.value)}>
             <option value="">Semua status</option><option value="sts">Hanya STS</option><option value="nobase">Belum ada baseline</option><option value="belum">Belum audiometri tahun ini</option><option value="tdklengkap">Audiometri tidak lengkap (catatan)</option></select>
-          <span className="kunjungan-total-right">{shown.length} karyawan {loading && '· memuat…'}</span>
+          <span className="kunjungan-total-right">{shown.length} karyawan {loading && 'Â· memuatâ€¦'}</span>
         </div>
 
         <div className="admin-form-card" style={{ overflow: 'auto', marginBottom: 20 }}>
@@ -88,7 +85,7 @@ export default function HcAudiometriEval() {
                   <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{r.sts?.sts && !r.stsCase && <Btn kind="primary" onClick={() => buatKasus(r)}>Buat Kasus STS</Btn>}</td>
                 </tr>
               ))}
-              {!shown.length && <tr><td style={tdStyle} colSpan={10}>{loading ? 'Memuat…' : 'Belum ada karyawan Kategori A/B. Isi dulu di Form Input > Klasifikasi Karyawan.'}</td></tr>}
+              {!shown.length && <tr><td style={tdStyle} colSpan={10}>{loading ? 'Memuatâ€¦' : 'Belum ada karyawan Kategori A/B. Isi dulu di Form Input > Klasifikasi Karyawan.'}</td></tr>}
             </tbody>
           </table>
         </div>

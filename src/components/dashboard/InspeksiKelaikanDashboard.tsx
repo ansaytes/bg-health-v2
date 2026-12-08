@@ -32,6 +32,8 @@ interface Data {
   site: string | null;
   catatan: string | null;
   eksekusi: {
+    target?: number;
+    selesai?: number;
     terlewatPerJenis?: { jenis: string; label: string; jumlah: number }[];
   };
   kelaikan: {
@@ -176,20 +178,20 @@ export default function InspeksiKelaikanDashboard() {
         {/* Audit Readiness Summary Badges */}
         <div className="mcu-total-bar">
           <span className="mcu-total-label">Ambulans Ready:</span>
-          <span className="mcu-total-num" style={{ color: k.ambulans.breakdown > 0 ? '#FF2D2D' : '#00B894' }}>
-            {k.ambulans.ready}/{k.ambulans.totalUnit}
+          <span className="mcu-total-num" style={{ color: k.ambulans.totalUnit === 0 ? 'var(--muted-foreground)' : k.ambulans.breakdown > 0 ? '#FF2D2D' : '#00B894' }}>
+            {k.ambulans.totalUnit > 0 ? `${k.ambulans.ready}/${k.ambulans.totalUnit}` : '-'}
           </span>
-          <span style={{ fontWeight: 700, color: k.p3k.persenSiap >= 90 ? '#00B894' : '#FF2D2D' }}>
-            Kotak P3K: {k.p3k.persenSiap}%
+          <span style={{ fontWeight: 700, color: k.p3k.total === 0 ? 'var(--muted-foreground)' : k.p3k.persenSiap >= 90 ? '#00B894' : '#FF2D2D' }}>
+            Kotak P3K: {k.p3k.total > 0 ? `${k.p3k.persenSiap}%` : '-'}
           </span>
-          <span style={{ fontWeight: 700, color: (k.klinik?.persen ?? 0) >= 90 ? '#00B894' : '#E67E22' }}>
-            Sarana Klinik: {k.klinik?.persen ?? 0}%
+          <span style={{ fontWeight: 700, color: (k.klinik?.total ?? 0) === 0 ? 'var(--muted-foreground)' : (k.klinik?.persen ?? 0) >= 90 ? '#00B894' : '#E67E22' }}>
+            Sarana Klinik: {(k.klinik?.total ?? 0) > 0 ? `${k.klinik?.persen ?? 0}%` : '-'}
           </span>
-          <span style={{ fontWeight: 700, color: k.kalibrasi.merah > 0 ? '#FF2D2D' : '#00B894' }}>
-            Kalibrasi Lewat: {k.kalibrasi.merah}
+          <span style={{ fontWeight: 700, color: k.kalibrasi.total === 0 ? 'var(--muted-foreground)' : k.kalibrasi.merah > 0 ? '#FF2D2D' : '#00B894' }}>
+            Kalibrasi Lewat: {k.kalibrasi.total > 0 ? k.kalibrasi.merah : '-'}
           </span>
-          <span style={{ fontWeight: 700, color: k.p3k.kedaluwarsa.length > 0 ? '#E67E22' : '#00B894' }}>
-            P3K Kedaluwarsa: {k.p3k.kedaluwarsa.length}
+          <span style={{ fontWeight: 700, color: k.p3k.total === 0 ? 'var(--muted-foreground)' : k.p3k.kedaluwarsa.length > 0 ? '#E67E22' : '#00B894' }}>
+            P3K Kedaluwarsa: {k.p3k.total > 0 ? k.p3k.kedaluwarsa.length : '-'}
           </span>
           <MCURefreshButton loading={loading} onClick={() => void load()} />
         </div>
@@ -312,7 +314,16 @@ export default function InspeksiKelaikanDashboard() {
           subtitle="Jadwal inspeksi fasilitas yang melewati tenggat (H+1 dst)"
           className="glow-teal"
         >
-          {terlewatJenis.length === 0 ? (
+          {terlewatJenis.length > 0 ? (
+            <MCUChart
+              type="bar"
+              horizontal
+              labels={terlewatJenis.map((t) => t.label)}
+              values={terlewatJenis.map((t) => t.jumlah)}
+              colors={terlewatJenis.map(() => '#FF2D2D')}
+              legendLabel="Jadwal Terlewat"
+            />
+          ) : (data.eksekusi?.target ?? 0) > 0 ? (
             <div
               style={{
                 height: '100%',
@@ -332,14 +343,7 @@ export default function InspeksiKelaikanDashboard() {
               </span>
             </div>
           ) : (
-            <MCUChart
-              type="bar"
-              horizontal
-              labels={terlewatJenis.map((t) => t.label)}
-              values={terlewatJenis.map((t) => t.jumlah)}
-              colors={terlewatJenis.map(() => '#FF2D2D')}
-              legendLabel="Jadwal Terlewat"
-            />
+            <Kosong label="Belum ada jadwal inspeksi fasilitas" />
           )}
         </MCUChartCard>
       </div>

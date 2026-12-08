@@ -25,7 +25,8 @@ export type JenisInspeksi =
   | 'p3k'
   | 'ambulans'
   | 'ergonomi'
-  | 'kalibrasi';
+  | 'kalibrasi'
+  | 'gizi_kerja';
 
 export type StatusJadwal =
   | 'rencana'
@@ -42,11 +43,15 @@ export type StatusPica = 'open' | 'in_progress' | 'closed' | 'dismissed';
 
 export const JENIS_META: Record<JenisInspeksi, { label: string; area: string }> = {
   sarana_klinik: { label: 'Sarana & Prasarana Klinik', area: 'Klinik' },
-  sanitasi: { label: 'Higiene & Sanitasi', area: 'Kantin / Mess / Air' },
+  sanitasi: { label: 'Higiene & Sanitasi', area: 'Toilet / Air / Vektor / Sampah' },
   p3k: { label: 'Kotak P3K', area: 'P3K' },
   ambulans: { label: 'Ambulans & Tanggap Darurat', area: 'Ambulans' },
   ergonomi: { label: 'Sarana Ergonomi', area: 'Ergonomi' },
   kalibrasi: { label: 'Kalibrasi Alat', area: 'Kalibrasi' },
+  // Gizi kerja dipisah dari sanitasi: penanggung jawabnya Logistik/Vendor
+  // jasaboga, bukan GA — menggabungkan keduanya membuat akuntabilitas temuan
+  // salah alokasi.
+  gizi_kerja: { label: 'Gizi Kerja & Jasaboga', area: 'Kantin / Mess Hall' },
 };
 
 export const JENIS_INSPEKSI_LIST = Object.keys(JENIS_META) as JenisInspeksi[];
@@ -63,6 +68,7 @@ export const FREKUENSI_HARI_BAWAAN: Record<JenisInspeksi, number> = {
   ambulans: 30,
   ergonomi: 90,
   kalibrasi: 365,
+  gizi_kerja: 30,
 };
 
 /** Label frekuensi yang enak dibaca. */
@@ -490,6 +496,7 @@ export const DEPARTEMEN_BAWAAN: Record<string, string> = {
   p3k: 'Logistik',
   sarana_klinik: 'General Affairs',
   kalibrasi: 'Plant/Maintenance',
+  gizi_kerja: 'Logistik',
 };
 
 /** Baris temuan yang bisa diubah menjadi PICA. */

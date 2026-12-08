@@ -109,15 +109,26 @@ export const ITEM_INSPEKSI: ItemInspeksi[] = [
 ];
 
 /** Nilai isian satu item: angka (hitung) atau status (nilai). */
-export type NilaiItem = number | 'SESUAI' | 'TIDAK_SESUAI' | 'TIDAK_ADA' | null;
+export type NilaiItem = number | 'SESUAI' | 'TIDAK_SESUAI' | 'TIDAK_ADA' | 'NA' | null;
 
 export interface HasilItem {
   key: string;
   label: string;
   kategori: KategoriInspeksi;
   nilai: NilaiItem;
-  /** 'sesuai' | 'tidak_sesuai' | 'belum_dinilai' */
-  status: 'sesuai' | 'tidak_sesuai' | 'belum_dinilai';
+  /** 'sesuai' | 'tidak_sesuai' | 'na' | 'belum_dinilai' */
+  status: 'sesuai' | 'tidak_sesuai' | 'na' | 'belum_dinilai';
+  keterangan: string;
+  sumber: string;
+  /** Ambang/acuan yang dipakai saat menilai — bukti audit. */
+  acuan: string;
+}
+
+/** Item hasil yang layak dijadikan temuan / PICA. */
+export interface TemuanSanitasi {
+  key: string;
+  label: string;
+  kategori: KategoriInspeksi;
   keterangan: string;
   sumber: string;
 }
@@ -183,18 +194,37 @@ export function toiletMinimum(pria: number, wanita: number): { pria: number; wan
  * `belum_dinilai` — BUKAN dianggap sesuai. Ini penting: checklist yang tidak
  * diisi tidak boleh memberi kesan patuh.
  */
-export function nilaiInspeksi(nilai: Record<string, NilaiItem>): {
+export function nilaiInspeksi(
+  nilai: Record<string, NilaiItem>,
+  opsi: {
+    /**
+     * Jumlah tenaga kerja PER SATU WAKTU KERJA (satu shift), bukan total
+     * pekerja site. Permenaker 5/2018 Pasal 34 menakar rasio terhadap pekerja
+     * yang memakai fasilitas pada waktu bersamaan; pada site bershift, total
+     * pekerja bisa dua kali lipat jumlah pemakai toilet. Bila kosong, dipakai
+     * jumlah pria + wanita sebagai perkiraan konservatif.
+     */
+    pekerjaSatuWaktu?: { pria?: number | null; wanita?: number | null };
+  } = {},
+): {
   items: HasilItem[];
   ringkasan: {
-    total: number; sesuai: number; tidakSesuai: number; belumDinilai: number;
+    total: number; sesuai: number; tidakSesuai: number; na: number; belumDinilai: number;
     persenSesuai: number;
-    perKategori: Record<string, { sesuai: number; tidakSesuai: number; belumDinilai: number }>;
+    perKategori: Record<string, { sesuai: number; tidakSesuai: number; na: number; belumDinilai: number }>;
   };
 } {
   const items: HasilItem[] = [];
 
-  const pria = Number(nilai.pekerja_pria ?? 0);
-  const wanita = Number(nilai.pekerja_wanita ?? 0);
+  const totalPria = Number(nilai.pekerja_pria ?? 0);
+  const totalWanita = Number(nilai.pekerja_wanita ?? 0);
+  // Rasio toilet dinilai terhadap pemakai per satu waktu kerja.
+  const pria = opsi.pekerjaSatuWaktu?.pria != null && Number.isFinite(Number(opsi.pekerjaSatuWaktu.pria))
+    ? Number(opsi.pekerjaSatuWaktu.pria)
+    : totalPria;
+  const wanita = opsi.pekerjaSatuWaktu?.wanita != null && Number.isFinite(Number(opsi.pekerjaSatuWaktu.wanita))
+    ? Number(opsi.pekerjaSatuWaktu.wanita)
+    : totalWanita;
   const minToilet = toiletMinimum(pria, wanita);
   const minJamban = jambanMinimum(pria + wanita);
 
@@ -205,9 +235,17 @@ export function nilaiInspeksi(nilai: Record<string, NilaiItem>): {
 
     if (it.tipe === 'nilai') {
       if (v === 'SESUAI') { status = 'sesuai'; keterangan = 'Sesuai'; }
-      else if (v === 'TIDAK_SESUAI' || v === 'TIDAK_ADA') {
+      else if (v === 'NA') {
+        // N/A = item memang tidak berlaku di lokasi ini. BUKAN pelanggaran
+        // dan TIDAK dihitung dalam pembagi skor kepatuhan.
+        status = 'na';
+        keterangan = 'Tidak berlaku di lokasi ini';
+      } else if (v === 'TIDAK_ADA') {
         status = 'tidak_sesuai';
-        keterangan = v === 'TIDAK_ADA' ? 'Tidak tersedia' : 'Tidak sesuai';
+        keterangan = 'Tidak tersedia (wajib ada)';
+      } else if (v === 'TIDAK_SESUAI') {
+        status = 'tidak_sesuai';
+        keterangan = 'Tidak sesuai';
       }
     } else if (v !== null && Number.isFinite(Number(v))) {
       const angka = Number(v);
@@ -216,13 +254,13 @@ export function nilaiInspeksi(nilai: Record<string, NilaiItem>): {
       // Rasio fasilitas dihitung, bukan dibandingkan langsung.
       if (it.key === 'toilet_pria') {
         patuh = angka >= minToilet.pria;
-        keterangan = `Minimum ${minToilet.pria} unit untuk ${pria} pekerja pria (1:40)`;
+        keterangan = `Minimum ${minToilet.pria} unit untuk ${pria} pekerja pria per satu waktu kerja (1:40)`;
       } else if (it.key === 'toilet_wanita') {
         patuh = angka >= minToilet.wanita;
-        keterangan = `Minimum ${minToilet.wanita} unit untuk ${wanita} pekerja wanita (1:25)`;
+        keterangan = `Minimum ${minToilet.wanita} unit untuk ${wanita} pekerja wanita per satu waktu kerja (1:25)`;
       } else if (it.key === 'jamban_total') {
         patuh = angka >= minJamban;
-        keterangan = `Minimum ${minJamban} jamban untuk ${pria + wanita} pekerja (Pasal 34 ayat 5)`;
+        keterangan = `Minimum ${minJamban} jamban untuk ${pria + wanita} pekerja per satu waktu kerja (Pasal 34 ayat 5)`;
       } else if (RENTANG[it.key]) {
         const [min, max] = RENTANG[it.key];
         patuh = (min === null || angka >= min) && (max === null || angka <= max);
@@ -236,19 +274,23 @@ export function nilaiInspeksi(nilai: Record<string, NilaiItem>): {
 
     items.push({
       key: it.key, label: it.label, kategori: it.kategori,
-      nilai: v, status, keterangan, sumber: it.sumber,
+      nilai: v, status, keterangan, sumber: it.sumber, acuan: it.acuan,
     });
   }
 
-  const dinilai = items.filter((i) => i.status !== 'belum_dinilai');
+  // N/A dan belum dinilai dua-duanya TIDAK masuk pembagi kepatuhan.
+  const dinilai = items.filter((i) => i.status === 'sesuai' || i.status === 'tidak_sesuai');
   const sesuai = items.filter((i) => i.status === 'sesuai').length;
   const tidakSesuai = items.filter((i) => i.status === 'tidak_sesuai').length;
+  const na = items.filter((i) => i.status === 'na').length;
+  const belumDinilai = items.filter((i) => i.status === 'belum_dinilai').length;
 
-  const perKategori: Record<string, { sesuai: number; tidakSesuai: number; belumDinilai: number }> = {};
+  const perKategori: Record<string, { sesuai: number; tidakSesuai: number; na: number; belumDinilai: number }> = {};
   for (const i of items) {
-    const k = perKategori[i.kategori] ?? { sesuai: 0, tidakSesuai: 0, belumDinilai: 0 };
+    const k = perKategori[i.kategori] ?? { sesuai: 0, tidakSesuai: 0, na: 0, belumDinilai: 0 };
     if (i.status === 'sesuai') k.sesuai += 1;
     else if (i.status === 'tidak_sesuai') k.tidakSesuai += 1;
+    else if (i.status === 'na') k.na += 1;
     else k.belumDinilai += 1;
     perKategori[i.kategori] = k;
   }
@@ -259,7 +301,8 @@ export function nilaiInspeksi(nilai: Record<string, NilaiItem>): {
       total: items.length,
       sesuai,
       tidakSesuai,
-      belumDinilai: items.length - dinilai.length,
+      na,
+      belumDinilai,
       // Persentase dihitung dari item YANG DINILAI, agar checklist setengah
       // jadi tidak terlihat lebih buruk daripada yang sebenarnya — tetapi
       // jumlah belum dinilai tetap ditampilkan terpisah.
@@ -267,4 +310,35 @@ export function nilaiInspeksi(nilai: Record<string, NilaiItem>): {
       perKategori,
     },
   };
+}
+
+/**
+ * Daftar item tidak sesuai siap disimpan ke kolom `temuan` dan dijual menjadi
+ * PICA. Tanpa ini, temuan sanitasi hanya berupa angka persen dan tidak pernah
+ * ditindaklanjuti — celah ISO 45001 klausul 10.2.
+ */
+export function temuanDariHasil(items: HasilItem[]): TemuanSanitasi[] {
+  return items
+    .filter((i) => i.status === 'tidak_sesuai')
+    .map((i) => ({
+      key: i.key,
+      label: i.label,
+      kategori: i.kategori,
+      keterangan: i.keterangan || 'Tidak sesuai',
+      sumber: i.sumber,
+    }));
+}
+
+/** Normalisasi isian lama yang belum mengenal status N/A (data historis). */
+export function normalisasiNilai(nilai: Record<string, unknown>): Record<string, NilaiItem> {
+  const hasil: Record<string, NilaiItem> = {};
+  for (const [k, v] of Object.entries(nilai ?? {})) {
+    if (v === 'NA' || v === 'N/A' || v === 'TIDAK_BERLAKU') hasil[k] = 'NA';
+    else if (v === 'SESUAI' || v === 'TIDAK_SESUAI' || v === 'TIDAK_ADA' || v === null) {
+      hasil[k] = v as NilaiItem;
+    } else if (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)))) {
+      hasil[k] = Number(v);
+    }
+  }
+  return hasil;
 }

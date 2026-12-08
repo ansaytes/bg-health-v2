@@ -31,10 +31,12 @@ interface RiwayatSanitasi {
     total: number;
     sesuai: number;
     tidakSesuai: number;
+    na?: number;
     belumDinilai: number;
     persenSesuai: number;
-    perKategori?: Record<string, { sesuai: number; tidakSesuai: number; belumDinilai: number }>;
+    perKategori?: Record<string, { sesuai: number; tidakSesuai: number; na?: number; belumDinilai: number }>;
   } | null;
+  temuan?: { key: string; label: string; keterangan: string; sumber: string }[] | null;
   catatan: string | null;
   created_at: string;
 }
@@ -174,20 +176,11 @@ export default function HigieneSanitasiDashboard({ site: initialSite }: { site?:
 
         {/* Audit-Grade KPI Badges */}
         <div className="mcu-total-bar">
-          <span className="mcu-total-label">Inspeksi Sanitasi:</span>
-          <span className="mcu-total-num">{totalSesi} Sesi</span>
-          <span style={{ fontWeight: 700, color: avgKepatuhan >= 80 ? '#00B894' : '#FF7A00' }}>
-            Rata-rata Kepatuhan: {avgKepatuhan}%
-          </span>
-          <span style={{ fontWeight: 700, color: '#00B894' }}>
-            Air Minum Memenuhi: {totalAir > 0 ? Math.round((airMinumPatuh / totalAir) * 100) : 100}%
-          </span>
-          <span style={{ fontWeight: 700, color: '#3498DB' }}>
-            Rasio Toilet Patuh: {totalToilet > 0 ? Math.round((toiletMemenuhi / totalToilet) * 100) : 100}%
-          </span>
-          <span style={{ fontWeight: 700, color: vektorPerluPestControl > 0 ? '#FF7A00' : '#00B894' }}>
-            Vektor Terkendali: {totalVektor > 0 ? Math.round((vektorTerkendali / totalVektor) * 100) : 100}%
-          </span>
+          <span><b>{totalSesi}</b> Inspeksi</span>
+          <span><b style={{ color: totalSesi === 0 ? 'var(--muted-foreground)' : avgKepatuhan >= 80 ? '#00B894' : '#FF7A00' }}>{totalSesi > 0 ? `${avgKepatuhan}%` : '-'}</b> Rata-rata Kepatuhan</span>
+          <span><b style={{ color: totalAir === 0 ? 'var(--muted-foreground)' : '#00B894' }}>{totalAir > 0 ? `${Math.round((airMinumPatuh / totalAir) * 100)}%` : '-'}</b> Air Minum Memenuhi</span>
+          <span><b style={{ color: totalToilet === 0 ? 'var(--muted-foreground)' : '#3498DB' }}>{totalToilet > 0 ? `${Math.round((toiletMemenuhi / totalToilet) * 100)}%` : '-'}</b> Rasio Toilet Patuh</span>
+          <span><b style={{ color: totalVektor === 0 ? 'var(--muted-foreground)' : vektorPerluPestControl > 0 ? '#FF7A00' : '#00B894' }}>{totalVektor > 0 ? `${Math.round((vektorTerkendali / totalVektor) * 100)}%` : '-'}</b> Vektor Terkendali</span>
           <MCURefreshButton loading={loading} onClick={() => void loadData()} />
         </div>
       </div>
@@ -311,10 +304,9 @@ export default function HigieneSanitasiDashboard({ site: initialSite }: { site?:
               legendLabel="Skor Kepatuhan (%)"
             />
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#00B894', gap: 6 }}>
-              <CheckCircle2 size={32} />
-              <span style={{ fontSize: 12, fontWeight: 700 }}>Data Teragregasi</span>
-              <span style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>Audit sanitasi berjalan di seluruh jobsite</span>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--muted-foreground)', gap: 6 }}>
+              <Droplets size={28} style={{ opacity: 0.3 }} />
+              <span style={{ fontSize: 11 }}>Belum ada data sanitasi per jobsite</span>
             </div>
           )}
         </MCUChartCard>
@@ -334,11 +326,16 @@ export default function HigieneSanitasiDashboard({ site: initialSite }: { site?:
               centerText={String(airMinumUjiUlang + toiletKurang + vektorPerluPestControl + sampahPerluPerbaikan)}
               percentLabels
             />
-          ) : (
+          ) : totalAir + totalToilet + totalVektor + totalSampah > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#00B894', gap: 6 }}>
               <CheckCircle2 size={32} />
               <span style={{ fontSize: 12, fontWeight: 700 }}>Nol Temuan 4 Pilar</span>
               <span style={{ fontSize: 10, color: 'var(--muted-foreground)' }}>Seluruh pilar sanitasi dalam kondisi sesuai</span>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--muted-foreground)', gap: 6 }}>
+              <Droplets size={28} style={{ opacity: 0.3 }} />
+              <span style={{ fontSize: 11 }}>Belum ada data 4 pilar sanitasi</span>
             </div>
           )}
         </MCUChartCard>

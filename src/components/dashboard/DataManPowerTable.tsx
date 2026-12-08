@@ -190,14 +190,16 @@ export default function DataManPowerTable({ canEdit = false }: DataManPowerTable
         <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
             <option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option>
         </select>
-        <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
-          <DownloadButton
-            variant="compact"
-            filename="Data_Man_Power"
-            title="Data Man Power"
-            getData={tableDataForExport}
-          />
-        </div>
+        {canEdit && (
+          <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
+            <DownloadButton
+              variant="compact"
+              filename="Data_Man_Power"
+              title="Data Man Power"
+              getData={tableDataForExport}
+            />
+          </div>
+        )}
       </div>
       <div className="raw-table-scroll">
         <table>

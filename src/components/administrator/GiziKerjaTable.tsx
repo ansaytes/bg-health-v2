@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 // Administrator > Higiene Industri > Riwayat Inspeksi Jasaboga & Gizi
 // Rekapitulasi hasil penilaian kelaikan jasaboga/kantin dan kalori menu.
@@ -75,7 +75,7 @@ export default function GiziKerjaTable() {
       )
     : 0;
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         {/* Header & Filter */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8, flexWrap: 'wrap', gap: 10 }}>
@@ -113,7 +113,7 @@ export default function GiziKerjaTable() {
           <div style={BADGE_CARD}>
             <span style={BADGE_LABEL}>Jasaboga Laik</span>
             <div style={{ ...BADGE_VALUE, color: '#00B894' }}>{sesiLaik} <span style={{ fontSize: 12, fontWeight: 500 }}>({totalSesi ? Math.round((sesiLaik / totalSesi) * 100) : 0}%)</span></div>
-            <span style={BADGE_SUB}>Skor kepatuhan ≥ 85%</span>
+            <span style={BADGE_SUB}>Skor kepatuhan â‰¥ 85%</span>
           </div>
 
           <div style={BADGE_CARD}>

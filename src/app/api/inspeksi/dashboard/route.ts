@@ -12,6 +12,7 @@ import {
   type BarisJadwal,
   type BarisPica,
 } from '@/lib/inspeksi-program';
+import { ringkasEfektivitas, type BarisEvaluasi } from '@/lib/pengendalian-efektivitas';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +41,7 @@ const BLINDSPOT_AMBANG_HARI = 30;
 
 interface HasilKueri<T> { data: T[] | null; error: unknown }
 
-/** Menjalankan select yang boleh gagal (tabel belum dibuat) tanpa menghentikan dashboard. */
+/** Menjalankan select yang boleh gagal (tabel belum tersedia) tanpa menghentikan dashboard. */
 async function ambil<T = Record<string, unknown>>(
   client: ReturnType<typeof adminClient>,
   tabel: string,
@@ -346,6 +347,22 @@ export async function GET(req: NextRequest) {
   /* ── 4. PICA ───────────────────────────────────────────────────────────── */
   const picaRingkas = ringkasPica(pica as BarisPica[], sekarang);
 
+  // Asal temuan per jenis inspeksi (sumber PICA) — untuk akuntabilitas dan
+  // untuk membuktikan bahwa temuan sanitasi/gizi benar-benar ditindaklanjuti.
+  const picaPerJenis = Object.keys(JENIS_META).map((jenis) => {
+    const rows = pica.filter((p) => String(p.jenis_inspeksi ?? '') === jenis);
+    return {
+      jenis,
+      label: JENIS_META[jenis as keyof typeof JENIS_META].label,
+      total: rows.length,
+      aktif: rows.filter((p) => !['closed', 'dismissed'].includes(String(p.status ?? '').toLowerCase())).length,
+    };
+  }).filter((x) => x.total > 0);
+
+  /* ── 4b. EFEKTIVITAS PENGENDALIAN (ISO 45001 9.1.2) ────────────────────── */
+  const evaluasiRes = await ambil(client, 'pengendalian_evaluasi', '*');
+  const evaluasi = ringkasEfektivitas(saring(evaluasiRes.data ?? []) as unknown as BarisEvaluasi[]);
+
   /* ── 5. PRODUKTIVITAS PETUGAS ──────────────────────────────────────────── */
   // `petugas` berisi user id; nama diambil dari user_profiles agar grafik
   // menampilkan orang, bukan UUID. Bila lookup gagal, id dipakai apa adanya.
@@ -408,7 +425,7 @@ export async function GET(req: NextRequest) {
     site: fokusSite || null,
     tabelSiap,
     catatan: !tabelSiap.jadwal || !tabelSiap.pica
-      ? 'Sebagian tabel belum dibuat. Jalankan Database/Schema.sql di SQL Editor Supabase.'
+      ? 'Sebagian data belum tersedia. Hubungi administrator.'
       : null,
     eksekusi: {
       ...eksekusi,
@@ -426,7 +443,11 @@ export async function GET(req: NextRequest) {
       ergonomi: ergonomiRingkas,
       kalibrasi: kalibrasiRingkas,
     },
-    pica: picaRingkas,
+    pica: {
+      ...picaRingkas,
+      perJenis: picaPerJenis,
+    },
+    efektivitas: evaluasi,
     produktivitas: { perPetugas: produktivitas, leadTime: leadTimeRingkas },
   });
 }

@@ -13,6 +13,7 @@ import {
   type TemuanMasuk,
 } from '@/lib/inspeksi-program';
 import { temuanGiziUntukPica, type InspeksiGiziPicaSource } from '@/lib/gizi-inspeksi';
+import { temuanDariHasil, normalisasiNilai, nilaiInspeksi } from '@/lib/sanitasi-inspeksi';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,21 +25,22 @@ export const dynamic = 'force-dynamic';
  *   ambulans_site          status rusak / tidak_ada
  *   ergonomi_sarana_site   rusak > 0
  *   sarana_site            status rusak / tidak_ada
- *   gizi_inspeksi_jasaboga item checklist tidak_sesuai
+ *   sanitasi_inspeksi      item tidak_sesuai (kolom `temuan`) — sesi terakhir/site
+ *   gizi_inspeksi_jasaboga item checklist tidak_sesuai — jenis `gizi_kerja`
  *
- * Aturan:
- *   • temuan `rusak`, `tidak_ada`, dan `tidak_sesuai` menjadi PICA,
- *   • tenggat dari tingkat (tidak_ada = kritis 3 hari, mayor = 14 hari),
- *   • departemen diisi saran bawaan per jenis, tetap bisa diubah,
- *   • PICA yang sudah ada untuk objek+tanggal yang sama TIDAK dibuat ulang,
- *     sehingga tombolnya boleh ditekan berulang.
+ * PERBAIKAN AUDIT
+ *  • Temuan Higiene & Sanitasi kini menjadi PICA (sebelumnya hanya skor yang
+ *    tersimpan dan tidak pernah ditindaklanjuti).
+ *  • Temuan gizi kerja TIDAK lagi diberi jenis `sanitasi`; sebelumnya temuan
+ *    kantin tercampur Higiene & Sanitasi sehingga departemen penanggung jawab
+ *    (GA vs Logistik) salah alokasi.
  *
  * Akses: superuser, administrator, manager, pic (site sendiri).
  */
 const ROLES = ['superuser', 'administrator', 'manager', 'pic'];
 
 const PESAN_TABEL =
-  'Tabel PICA belum dibuat. Jalankan Database/Schema.sql di SQL Editor Supabase.';
+  'Data Higiene Industri belum tersedia. Hubungi administrator.';
 
 const belumAda = (pesan: string) => /42P01|PGRST205|does not exist|schema cache/i.test(pesan);
 
@@ -117,6 +119,77 @@ async function loadGiziInspections(siteFilter: string) {
   };
 }
 
+/** Tingkat temuan sanitasi: air & toilet = kritis (higiene dasar), lainnya mayor. */
+function tingkatSanitasi(kategori: string): string {
+  return kategori === 'air_minum' || kategori === 'toilet' ? 'kritis' : 'mayor';
+}
+
+/**
+ * Temuan Higiene & Sanitasi — dibaca dari kolom `temuan` sesi TERAKHIR per site.
+ * Sesi lama yang sudah diperbaiki tidak boleh menghasilkan PICA baru terus-menerus.
+ */
+async function loadTemuanSanitasi(siteFilter: string): Promise<{
+  temuan: TemuanPicaOtomatis[];
+  error: string | null;
+}> {
+  const client = adminClient();
+  let q = client
+    .from('sanitasi_inspeksi')
+    .select('id,site,tanggal,ringkasan,temuan,nilai')
+    .order('tanggal', { ascending: false })
+    .limit(500);
+  if (siteFilter) q = q.eq('site', siteFilter);
+
+  const { data, error } = await q;
+  if (error) {
+    // Tabel/kolom belum dimigrasi → sanitasi dilewati, sumber lain tetap jalan.
+    return { temuan: [], error: /column|PGRST204|42703/i.test(error.message) ? null : belumAda(error.message) ? null : error.message };
+  }
+
+  type Baris = Record<string, unknown>;
+  const rows = (data ?? []) as unknown as Baris[];
+
+  // Sesi terakhir per site.
+  const terakhir = new Map<string, Baris>();
+  for (const r of rows) {
+    const k = String(r.site ?? '').toLowerCase();
+    const cur = terakhir.get(k);
+    if (!cur || String(r.tanggal ?? '') > String(cur.tanggal ?? '')) terakhir.set(k, r);
+  }
+
+  const hasil: TemuanPicaOtomatis[] = [];
+  for (const r of terakhir.values()) {
+    const site = String(r.site ?? '').trim() || null;
+    const tgl = String(r.tanggal ?? '').slice(0, 10);
+    let daftar = Array.isArray(r.temuan) ? (r.temuan as Record<string, unknown>[]) : [];
+    // Data lama (sebelum migrasi) belum punya kolom temuan → turunkan dari nilai.
+    if (!daftar.length && r.nilai && typeof r.nilai === 'object') {
+      const nilai = normalisasiNilai(r.nilai as Record<string, unknown>);
+      const { items } = nilaiInspeksi(nilai);
+      daftar = temuanDariHasil(items) as unknown as Record<string, unknown>[];
+    }
+    for (const t of daftar) {
+      const kategori = String(t.kategori ?? '');
+      hasil.push({
+        jenis: 'sanitasi',
+        site,
+        objek_id: String(t.key ?? ''),
+        objek_nama: String(t.label ?? t.key ?? 'Temuan sanitasi'),
+        lokasi: site,
+        status: 'tidak_sesuai',
+        catatan: String(t.keterangan ?? ''),
+        tingkat: tingkatSanitasi(kategori),
+        // Kunci stabil: key item + tanggal sesi, agar inspeksi berikutnya
+        // menghasilkan PICA baru (temuan berulang terdeteksi).
+        sourceKey: `sanitasi:${r.id}:${String(t.key ?? '')}`,
+        deskripsi: `${String(t.label ?? t.key)} tidak sesuai${site ? ` di ${site}` : ''}: ${String(t.keterangan ?? '')} (${String(t.sumber ?? 'STD/005')})`,
+        tanggal_dibuat: tgl || undefined,
+      });
+    }
+  }
+  return { temuan: hasil, error: null };
+}
+
 export async function POST(req: NextRequest) {
   const caller = await getCaller(req);
   if (!caller || !ROLES.includes(String(caller.role))) {
@@ -132,7 +205,7 @@ export async function POST(req: NextRequest) {
   const sekarang = new Date();
   const hariIni = tanggalISO(sekarang);
 
-//  Kumpulkan temuan dari semua sumber
+  //  Kumpulkan temuan dari semua sumber
   const temuan: TemuanPicaOtomatis[] = [];
 
   for (const sumber of SUMBER) {
@@ -157,7 +230,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    for (const r of rows as Record<string, unknown>[]) {
+    for (const r of rows as unknown as Record<string, unknown>[]) {
       // Ergonomi memakai hitungan unit, bukan status per item.
       const status = sumber.jenis === 'ergonomi'
         ? (Number(r.rusak ?? 0) > 0 ? 'rusak' : 'ada')
@@ -183,7 +256,18 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  //  Higiene & Sanitasi — temuan checklist per item (STD/005)
   if (!jenisFilter || jenisFilter.includes('sanitasi')) {
+    const { temuan: temuanSanitasi, error } = await loadTemuanSanitasi(siteFilter);
+    if (error) {
+      console.error('[pica/otomatis] Gagal membaca temuan sanitasi', error);
+      return NextResponse.json({ error: 'Gagal membaca temuan inspeksi sanitasi.' }, { status: 500 });
+    }
+    temuan.push(...temuanSanitasi);
+  }
+
+  //  Gizi Kerja — jenis sendiri, bukan 'sanitasi'
+  if (!jenisFilter || jenisFilter.includes('gizi_kerja')) {
     const { rows, error } = await loadGiziInspections(siteFilter);
     if (error) {
       console.error('[pica/otomatis] Gagal membaca inspeksi jasaboga', error);
@@ -191,7 +275,7 @@ export async function POST(req: NextRequest) {
     }
 
     temuan.push(...temuanGiziUntukPica(rows).map(t => ({
-      jenis: 'sanitasi',
+      jenis: 'gizi_kerja',
       site: t.site,
       objek_id: t.objekId,
       objek_nama: t.objekNama,
@@ -215,7 +299,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, dibuat: 0, dilewati: 0, pesan: 'Tidak ada temuan baru.' });
   }
 
-//  Lewati temuan yang sudah punya PICA (belum closed/dismissed)
+  //  Lewati temuan yang sudah punya PICA (belum closed/dismissed)
   let qPica = client.from('pica').select('id,kunci_berulang,kunci_sumber,site,status');
   if (siteFilter) qPica = qPica.eq('site', siteFilter);
   const { data: picaAda, error: picaError } = await qPica;
@@ -247,7 +331,7 @@ export async function POST(req: NextRequest) {
       const legacyGizi = sourceKey.startsWith('gizi-legacy:');
       const closed = ['closed', 'dismissed'].includes(String(t.statusPica ?? '').toLowerCase());
       if (!legacyGizi && !closed && kunciBaru.has(kunci)) return false;
-      if (sourceKey.startsWith('gizi-inspeksi:') && !closed) kunciBaru.add(kunci);
+      if ((sourceKey.startsWith('gizi-inspeksi:') || sourceKey.startsWith('sanitasi:')) && !closed) kunciBaru.add(kunci);
       return true;
     })
     .map(t => {
@@ -329,8 +413,8 @@ export async function GET(req: NextRequest) {
     if (!data?.length) continue;
 
     const n = sumber.jenis === 'ergonomi'
-      ? (data as Record<string, unknown>[]).filter(r => Number(r.rusak ?? 0) > 0).length
-      : (data as Record<string, unknown>[]).filter(r =>
+      ? (data as unknown as Record<string, unknown>[]).filter(r => Number(r.rusak ?? 0) > 0).length
+      : (data as unknown as Record<string, unknown>[]).filter(r =>
         layakJadiPica({ ...(r as unknown as TemuanMasuk), jenis: sumber.jenis, status: String(r.status ?? '') })).length;
 
     if (n > 0) {
@@ -342,6 +426,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const sanitasi = await loadTemuanSanitasi(siteFilter);
+  if (sanitasi.temuan.length > 0) {
+    hasil.push({
+      jenis: 'sanitasi',
+      label: JENIS_META.sanitasi.label,
+      jumlah: sanitasi.temuan.length,
+    });
+  }
+
   const { rows: giziRows, error: giziError } = await loadGiziInspections(siteFilter);
   if (giziError) {
     console.error('[pica/otomatis] Gagal membaca inspeksi jasaboga', giziError);
@@ -350,8 +443,8 @@ export async function GET(req: NextRequest) {
   const giziCount = temuanGiziUntukPica(giziRows).length;
   if (giziCount > 0) {
     hasil.push({
-      jenis: 'sanitasi',
-      label: JENIS_META.sanitasi.label,
+      jenis: 'gizi_kerja',
+      label: JENIS_META.gizi_kerja.label,
       jumlah: giziCount,
     });
   }

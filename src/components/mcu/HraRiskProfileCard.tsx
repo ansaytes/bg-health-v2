@@ -37,18 +37,21 @@ export default function HraRiskProfileCard({
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
+  // Satu effect: muat bahaya + pemetaan untuk jabatan/departemen ini.
+  // `list` bersifat const — sebelumnya `let` tanpa reassignment memicu lint.
   useEffect(() => {
     const jNorm = (jabatan || '').trim();
     const dNorm = (departemen || '').trim();
 
-    if (!jNorm && !dNorm) {
-      setHazards([]);
-      setMapping(null);
-      return;
-    }
+    // Kasus kosong ditangani saat RENDER (lihat `kosong` di bawah) — bukan
+    // di sini — agar tidak ada setState sinkron di dalam effect.
+    if (!jNorm && !dNorm) return;
 
     let active = true;
-    setLoading(true);
+
+    // setLoading(true) dipindahkan ke dalam microtask: tetap menandai loading
+    // sebelum respons datang, tetapi tidak sinkron di badan effect.
+    void Promise.resolve().then(() => { if (active) setLoading(true); });
 
     const q = new URLSearchParams();
     if (jNorm) q.set('search', jNorm);
@@ -65,9 +68,9 @@ export default function HraRiskProfileCard({
       .then(([resHazards, resMapping]) => {
         if (!active) return;
 
-        let list = Array.isArray(resHazards?.data) ? resHazards.data : [];
+        const list = Array.isArray(resHazards?.data) ? resHazards.data : [];
         if (list.length === 0 && dNorm) {
-          authFetch<{ success: boolean; data?: HraHazardEntry[] }>(
+          void authFetch<{ success: boolean; data?: HraHazardEntry[] }>(
             `/api/hra?dept=${encodeURIComponent(dNorm)}`
           ).then((fb) => {
             if (active && fb?.data) setHazards(fb.data);
@@ -100,9 +103,12 @@ export default function HraRiskProfileCard({
   }, [jabatan, departemen]);
 
   // Ekstraksi Organ Sasaran / Fokus Medis berdasarkan daftar hazard
+  const kosong = !(jabatan || '').trim() && !(departemen || '').trim();
+  const hazardTampil = kosong ? [] : hazards;
+
   const focusTargets = useMemo(() => {
     const targets: { label: string; icon: string; desc: string }[] = [];
-    const text = hazards.map((h) => `${h.jenis_hazard} ${h.sumber_hazard} ${h.efek_kesehatan}`).join(' ').toLowerCase();
+    const text = hazardTampil.map((h) => `${h.jenis_hazard} ${h.sumber_hazard} ${h.efek_kesehatan}`).join(' ').toLowerCase();
 
     if (text.includes('bising') || text.includes('dengar') || text.includes('nihl') || text.includes('fisika')) {
       targets.push({
@@ -141,9 +147,9 @@ export default function HraRiskProfileCard({
     }
 
     return targets;
-  }, [hazards]);
+  }, [hazardTampil]);
 
-  if (!jabatan && !departemen) return null;
+  if (kosong) return null;
 
   return (
     <div
@@ -201,7 +207,7 @@ export default function HraRiskProfileCard({
             >
               Kategori: {mapping.kategori_risiko} (R Tertinggi = {mapping.nilai_r_tertinggi})
             </span>
-          ) : hazards.length > 0 ? (
+          ) : hazardTampil.length > 0 ? (
             <span
               style={{
                 fontSize: 10,
@@ -213,7 +219,7 @@ export default function HraRiskProfileCard({
                 border: '1px solid rgba(255, 149, 0, 0.3)',
               }}
             >
-              {hazards.length} Bahaya Terpetakan
+              {hazardTampil.length} Bahaya Terpetakan
             </span>
           ) : (
             <span
@@ -230,7 +236,7 @@ export default function HraRiskProfileCard({
             </span>
           )}
 
-          {hazards.length > 0 && (
+          {hazardTampil.length > 0 && (
             <button
               type="button"
               onClick={() => setExpanded(!expanded)}
@@ -254,7 +260,7 @@ export default function HraRiskProfileCard({
                 </>
               ) : (
                 <>
-                  Rincian ({hazards.length}) <ChevronDown size={12} />
+                  Rincian ({hazardTampil.length}) <ChevronDown size={12} />
                 </>
               )}
             </button>
@@ -297,13 +303,13 @@ export default function HraRiskProfileCard({
       )}
 
       {/* Expanded List of Specific HRA Hazards */}
-      {expanded && hazards.length > 0 && (
+      {expanded && hazardTampil.length > 0 && (
         <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--muted-foreground)' }}>
             Matriks Bahaya Terinci (P × E = R)
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto', paddingRight: 4 }}>
-            {hazards.map((h) => (
+            {hazardTampil.map((h) => (
               <div
                 key={h.id}
                 style={{

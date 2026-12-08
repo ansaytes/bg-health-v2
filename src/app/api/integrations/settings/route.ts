@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
     if (message === 'INTEGRATION_SETTINGS_TABLE_MISSING') {
       return NextResponse.json({
         success: false,
-        error: 'Tabel pengaturan integrasi belum tersedia di Supabase. Jalankan Database/Schema.sql di SQL Editor Supabase.',
+        error: 'Data pengaturan integrasi belum tersedia. Hubungi administrator.',
       }, { status: 503 });
     }
     if (message.startsWith('INTEGRATION_SETTINGS_READ_FAILED:')) {
@@ -132,7 +132,7 @@ export async function PUT(request: NextRequest) {
     if (message === 'INTEGRATION_SETTINGS_TABLE_MISSING') {
       return NextResponse.json({
         success: false,
-        error: 'Tabel pengaturan integrasi belum tersedia di Supabase. Jalankan Database/Schema.sql di SQL Editor Supabase.',
+        error: 'Data pengaturan integrasi belum tersedia. Hubungi administrator.',
       }, { status: 503 });
     }
     if (message.startsWith('INTEGRATION_SETTINGS_WRITE_FAILED:')) {

@@ -275,7 +275,7 @@ function ContentModal({ item, onClose }: { item: FeedItem | null; onClose: () =>
               {item.video_url ? (
                 <video src={item.video_url} controls autoPlay playsInline style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} />
               ) : thumbnail ? (
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 <img src={thumbnail} alt={item.title || 'Media feed'} width={400} height={300} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#fff' }}>Tidak ada media</div>
@@ -285,7 +285,7 @@ function ContentModal({ item, onClose }: { item: FeedItem | null; onClose: () =>
             <div className="ig-modal-caption-section">
               <div className="ig-modal-header">
                 <div className="ig-modal-avatar">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  { }
                   <img src="/BM.png" alt="Admin" width={32} height={32} style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '50%' }} />
                 </div>
                 <div>
@@ -339,7 +339,7 @@ function ContentModal({ item, onClose }: { item: FeedItem | null; onClose: () =>
           ) : isVideo && videoUrl ? (
             <video src={videoUrl} controls autoPlay style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#000' }} />
           ) : thumbnail ? (
-            // eslint-disable-next-line @next/next/no-img-element
+             
             <img src={thumbnail} alt={item.title || 'Thumbnail media'} width={640} height={360} style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block', background: '#000' }} />
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--muted-foreground)' }}>Tidak ada media</div>

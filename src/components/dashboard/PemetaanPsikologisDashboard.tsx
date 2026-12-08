@@ -7,7 +7,7 @@ import type { ChartOptions } from 'chart.js';
 import { ChartJS } from '@/lib/chart-register';
 import { authFetch } from '@/lib/api-client';
 import { SITES } from '@/components/administrator/hc-ergo-ui';
-import { BAR_LAYOUT, STANDAR_ANIMASI_BAR, STANDAR_ANIMASI_DONUT, gradientBatangArray, useAnimationReady } from '@/lib/chart-standard';
+import { BAR_LAYOUT, STANDAR_ANIMASI_BAR, STANDAR_ANIMASI_DONUT, gradientBatangArray, standarLegendLabels, useAnimationReady } from '@/lib/chart-standard';
 import PageLoading from '@/components/ui/page-loading';
 
 type D = Record<string, any>;
@@ -115,7 +115,7 @@ export default function PemetaanPsikologisDashboard() {
       options: {
         responsive: true, maintainAspectRatio: false, animation: anim, indexAxis: 'y',
         plugins: {
-          legend: { position: 'bottom', labels: { color: text, font: { size: 9.5, weight: 'bold' as const, family: FONT }, boxWidth: 10, usePointStyle: true } },
+          legend: { position: 'bottom', labels: standarLegendLabels(text, FONT) },
           tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${c.parsed.x} indikator` } },
           datalabels: { display: false },
         },
@@ -148,7 +148,7 @@ export default function PemetaanPsikologisDashboard() {
       options: {
         responsive: true, maintainAspectRatio: false, animation: donutAnim, cutout: '62%', radius: '82%', rotation: 0, circumference: 360,
         plugins: {
-          legend: { position: 'right', labels: { color: text, font: { size: 9.5, weight: 'bold' as const, family: FONT }, boxWidth: 10, usePointStyle: true } },
+          legend: { position: 'right', labels: standarLegendLabels(text, FONT) },
           tooltip: { callbacks: { label: (c) => ` ${c.label}: ${c.parsed} indikator${total ? ` (${(c.parsed / total * 100).toFixed(1)}%)` : ''}` } },
           datalabels: {
             display: (c) => Number(c.dataset.data[c.dataIndex]) > 0,

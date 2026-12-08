@@ -11,7 +11,7 @@ import HraTable from './HraTable';
 import HraForm from './HraForm';
 import { HraHazardEntry, HraMappingJabatan } from '@/lib/hra';
 import { authFetch } from '@/lib/api-client';
-import { ShieldCheck, ShieldAlert, AlertTriangle, Search, RefreshCw } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, AlertTriangle, Search, RefreshCw, X } from 'lucide-react';
 
 type SubTab = 'tabel' | 'form' | 'mapping';
 
@@ -58,7 +58,6 @@ export default function HraAdminTabs() {
         onChange={setTab}
         ariaLabel="Health Risk Assessment"
         compact
-        align="left"
       />
 
       {/* Main Tab Content */}
@@ -87,29 +86,32 @@ function HraMappingView() {
   const [search, setSearch] = useState('');
   const [filterKat, setFilterKat] = useState('ALL');
   const [filterLokasi, setFilterLokasi] = useState('ALL');
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Data dimuat di dalam effect; `setState` hanya terjadi setelah promise
+  // selesai (bukan sinkron saat render), sehingga tidak memicu render berantai.
+  useEffect(() => {
+    let aktif = true;
+    authFetch<{ success: boolean; data?: HraMappingJabatan[] }>('/api/hra?resource=mapping')
+      .then((res) => {
+        if (!aktif) return;
+        setMappings(res && Array.isArray(res.data) ? res.data : []);
+      })
+      .catch((err) => {
+        if (!aktif) return;
+        setError(err instanceof Error ? err.message : 'Gagal memuat data pemetaan jabatan');
+      })
+      .finally(() => {
+        if (aktif) setLoading(false);
+      });
+    return () => { aktif = false; };
+  }, [refreshKey]);
 
   const loadMappings = () => {
     setLoading(true);
     setError('');
-    authFetch<{ success: boolean; data?: HraMappingJabatan[] }>('/api/hra?resource=mapping')
-      .then((res) => {
-        if (res && Array.isArray(res.data)) {
-          setMappings(res.data);
-        } else {
-          setMappings([]);
-        }
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Gagal memuat data pemetaan jabatan');
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+    setRefreshKey((k) => k + 1);
   };
-
-  useEffect(() => {
-    loadMappings();
-  }, []);
 
   const filtered = mappings.filter((m) => {
     const matchSearch =
@@ -171,9 +173,10 @@ function HraMappingView() {
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 11, color: 'var(--muted-foreground)', padding: 0 }}
+                aria-label="Bersihkan pencarian"
+                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted-foreground)', padding: 0, display: 'inline-flex', alignItems: 'center' }}
               >
-                ✕
+                <X size={13} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -196,9 +199,9 @@ function HraMappingView() {
             }}
           >
             <option value="ALL">Semua Risiko</option>
-            <option value="Tinggi">🔴 Risiko Tinggi (R 15-25)</option>
-            <option value="Sedang">🟡 Risiko Sedang (R 5-12)</option>
-            <option value="Rendah">🟢 Risiko Rendah (R 1-4)</option>
+            <option value="Tinggi">Risiko Tinggi (R 15-25)</option>
+            <option value="Sedang">Risiko Sedang (R 5-12)</option>
+            <option value="Rendah">Risiko Rendah (R 1-4)</option>
           </select>
 
           {/* macOS Pop-Up Select: Lokasi */}

@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
 
   if (katalogError) {
     return NextResponse.json({
-      error: 'Tabel sarana belum dibuat. Jalankan migration 20261028_sarana_klinik.sql.',
+      error: 'Data sarana belum tersedia. Hubungi administrator.',
     }, { status: 500 });
   }
   if (kondisiError) {

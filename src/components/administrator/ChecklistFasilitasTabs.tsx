@@ -27,7 +27,7 @@ export default function ChecklistFasilitasTabs({ initialTab = 'p3k' }: { initial
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <div style={{ padding: '8px 16px 0', flexShrink: 0 }}>
-        <CenteredTabs tabs={TABS} active={tab} onChange={setTab} ariaLabel="Checklist kelaikan" compact align="left" />
+        <CenteredTabs tabs={TABS} active={tab} onChange={setTab} ariaLabel="Checklist kelaikan" compact />
       </div>
 
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>

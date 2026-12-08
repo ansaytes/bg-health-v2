@@ -38,7 +38,7 @@ const JENIS: Record<string, KonfigurasiJenis> = {
 };
 
 const PESAN_TABEL =
-  'Tabel checklist belum dibuat. Jalankan Database/Schema.sql di SQL Editor Supabase.';
+  'Data checklist belum tersedia. Hubungi administrator.';
 
 const belumAda = (pesan: string) => /42P01|PGRST205|does not exist|schema cache/i.test(pesan);
 

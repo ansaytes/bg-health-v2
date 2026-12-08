@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
   if (error) {
     if (pesanTabelHilang(error.message)) {
       return NextResponse.json({
-        error: 'Tabel kunjungan_kontrol belum dibuat. Jalankan migration 20261025_prokawan_kunjungan.sql.',
+        error: 'Data kunjungan kontrol belum tersedia. Hubungi administrator.',
       }, { status: 500 });
     }
     return NextResponse.json({ error: error.message }, { status: 500 });

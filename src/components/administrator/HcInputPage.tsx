@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 // Halaman Administrator > Hearing Conservation (panel "Form Input").
 // Tab: Noise Mapping | Klasifikasi Karyawan | Master Area.
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -28,7 +28,7 @@ export default function HcInputPage() {
   useEffect(() => { const id = setTimeout(loadAreas, 0); return () => clearTimeout(id); }, [loadAreas]);
 
   return (
-    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '94%', margin: '0 auto' }}>
+    <div className="admin-scroll-body" style={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%' }}>
       <div className="admin-form-inner">
         <Tabs tabs={[{ key: 'noise', label: 'Noise Mapping' }, { key: 'exposure', label: 'Klasifikasi Karyawan' }, { key: 'area', label: 'Master Area' }]} value={tab} onChange={setTab} />
         <div style={{ marginBottom: 8, textAlign: 'left' }}>
@@ -48,7 +48,7 @@ export default function HcInputPage() {
   );
 }
 
-/* ───────────── NOISE MAPPING ───────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ NOISE MAPPING â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function NoiseTab({ areas, onMsg, onSaved }: { areas: Row[]; onMsg: (m: any) => void; onSaved: () => void }) {
   const { profile } = useAuth();
   const namaPetugas = profile?.full_name || profile?.username || '';
@@ -117,7 +117,7 @@ function NoiseTab({ areas, onMsg, onSaved }: { areas: Row[]; onMsg: (m: any) => 
             <Field label="Site"><select className="admin-input" style={inputStyle} value={site} onChange={(e) => { setSite(e.target.value); set('area_id', ''); }}>
               <option value="">Semua site</option>{SITES.map((s) => <option key={s}>{s}</option>)}</select></Field>
             <Field label="Area Kerja" hint="(daftarkan dulu di tab Master Area)"><select className="admin-input" style={inputStyle} required value={f.area_id} onChange={(e) => set('area_id', e.target.value)}>
-              <option value="">Pilih area…</option>{areaOptions.map((a) => <option key={a.area_id} value={a.area_id}>{a.site} : {a.nama_area}</option>)}</select></Field>
+              <option value="">Pilih areaâ€¦</option>{areaOptions.map((a) => <option key={a.area_id} value={a.area_id}>{a.site} : {a.nama_area}</option>)}</select></Field>
             <Field label="Tanggal Pengukuran"><input type="date" className="admin-input" style={inputStyle} required value={f.tanggal} onChange={(e) => set('tanggal', e.target.value)} /></Field>
             <Field label="Jenis"><select className="admin-input" style={inputStyle} value={f.tipe} onChange={(e) => set('tipe', e.target.value)}>
               <option value="BERKALA">Berkala</option><option value="PERUBAHAN_PROSES">Perubahan mesin / proses</option></select></Field>
@@ -168,7 +168,7 @@ function NoiseTab({ areas, onMsg, onSaved }: { areas: Row[]; onMsg: (m: any) => 
             <div style={{ marginTop: 12, fontSize: 12, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <span>Zona area (titik tertinggi {leqMax} dB(A)):</span><Chip text={zona} color={ZONA_COLOR[zona]} />
               <span>Ukur ulang paling lambat <b>{fmtDate(jatuhTempoUkur(f.tanggal, zona))}</b></span>
-              <span>{apt.nrrMin ? `APT: NRR ≥ ${apt.nrrMin}${apt.kombinasi ? ' + kombinasi ear plug & ear muff (>100 dB(A))' : ''}` : 'APT tidak wajib'}</span>
+              <span>{apt.nrrMin ? `APT: NRR â‰¥ ${apt.nrrMin}${apt.kombinasi ? ' + kombinasi ear plug & ear muff (>100 dB(A))' : ''}` : 'APT tidak wajib'}</span>
             </div>
           )}
         </Section>
@@ -181,7 +181,7 @@ function NoiseTab({ areas, onMsg, onSaved }: { areas: Row[]; onMsg: (m: any) => 
             <Field label="Catatan" full><textarea className="admin-input" style={{ ...inputStyle, height: 60, padding: 8 }} value={f.catatan} onChange={(e) => set('catatan', e.target.value)} /></Field>
           </div>
         </Section>
-        <Btn type="submit" kind="primary" size="md" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Noise Mapping'}</Btn>
+        <Btn type="submit" kind="primary" size="md" disabled={saving}>{saving ? 'Menyimpanâ€¦' : 'Simpan Noise Mapping'}</Btn>
       </form>
 
       <div className="admin-form-card" style={{ marginTop: 20 }}>
@@ -212,7 +212,7 @@ function NoiseTab({ areas, onMsg, onSaved }: { areas: Row[]; onMsg: (m: any) => 
   );
 }
 
-/* ───────────── KLASIFIKASI KARYAWAN ───────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ KLASIFIKASI KARYAWAN â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function ExposureTab({ areas, onMsg }: { areas: Row[]; onMsg: (m: any) => void }) {
   const blank = { nik: '', nama: '', national_id: '', departemen: '', jabatan: '', site: '', area_id: '', kategori: 'A', jam_per_hari_zona: '', tanggal_penetapan: todayStr(), catatan: '' };
   const [f, setF] = useState<Row>(blank);
@@ -253,7 +253,7 @@ function ExposureTab({ areas, onMsg }: { areas: Row[]; onMsg: (m: any) => void }
     });
   };
   const siteAreas = areas.filter((a) => !f.site || a.site === f.site);
-  const KET: Record<string, string> = { A: 'A : rutin ≥ 4 jam/hari di zona Kuning/Merah', B: 'B : insidental / intermiten', C: 'C : tidak terpajan' };
+  const KET: Record<string, string> = { A: 'A : rutin â‰¥ 4 jam/hari di zona Kuning/Merah', B: 'B : insidental / intermiten', C: 'C : tidak terpajan' };
 
   return (
     <>
@@ -268,12 +268,12 @@ function ExposureTab({ areas, onMsg }: { areas: Row[]; onMsg: (m: any) => void }
             <Field label="Jabatan"><input className="admin-input" style={inputStyle} placeholder="mis. Mekanik, Operator Crusher" value={f.jabatan} onChange={(e) => set('jabatan', e.target.value)} /></Field>
             <Field label="Area Kerja Utama"><select className="admin-input" style={inputStyle} value={f.area_id} onChange={(e) => set('area_id', e.target.value)}><option value="">-</option>{siteAreas.map((a) => <option key={a.area_id} value={a.area_id}>{a.site} : {a.nama_area}</option>)}</select></Field>
             <Field label="Kategori"><select className="admin-input" style={inputStyle} value={f.kategori} onChange={(e) => set('kategori', e.target.value)}>{Object.entries(KET).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label="Jam/hari di zona Kuning/Merah" hint={f.kategori === 'A' ? '(wajib ≥ 4)' : '(opsional)'}><input type="number" step="0.5" className="admin-input" style={inputStyle} placeholder="6 Jam/Hari" value={f.jam_per_hari_zona} onChange={(e) => set('jam_per_hari_zona', e.target.value)} /></Field>
+            <Field label="Jam/hari di zona Kuning/Merah" hint={f.kategori === 'A' ? '(wajib â‰¥ 4)' : '(opsional)'}><input type="number" step="0.5" className="admin-input" style={inputStyle} placeholder="6 Jam/Hari" value={f.jam_per_hari_zona} onChange={(e) => set('jam_per_hari_zona', e.target.value)} /></Field>
             <Field label="Tanggal Penetapan"><input type="date" className="admin-input" style={inputStyle} value={f.tanggal_penetapan} onChange={(e) => set('tanggal_penetapan', e.target.value)} /></Field>
             <Field label="Catatan"><input className="admin-input" style={inputStyle} placeholder="Keterangan tambahan" value={f.catatan} onChange={(e) => set('catatan', e.target.value)} /></Field>
           </div>
         </Section>
-        <Btn type="submit" kind="primary" size="md" disabled={saving}>{saving ? 'Menyimpan…' : 'Simpan Klasifikasi'}</Btn>
+        <Btn type="submit" kind="primary" size="md" disabled={saving}>{saving ? 'Menyimpanâ€¦' : 'Simpan Klasifikasi'}</Btn>
       </form>
       <div className="admin-form-card" style={{ marginTop: 20 }}>
         <div className="admin-section-header"><h3 className="admin-section-title">Klasifikasi Terkini ({list.length} karyawan)</h3></div>
@@ -296,7 +296,7 @@ function ExposureTab({ areas, onMsg }: { areas: Row[]; onMsg: (m: any) => void }
   );
 }
 
-/* ───────────── MASTER AREA ───────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ MASTER AREA â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 function AreaTab({ areas, onMsg, onChanged }: { areas: Row[]; onMsg: (m: any) => void; onChanged: () => void }) {
   const [site, setSite] = useState(''); const [nama, setNama] = useState(''); const [sumber, setSumber] = useState('');
   const { popup, popupState, closePopup } = usePopup();
@@ -329,7 +329,7 @@ function AreaTab({ areas, onMsg, onChanged }: { areas: Row[]; onMsg: (m: any) =>
       <form onSubmit={submit}>
         <Section title="Tambah Area Kerja">
           <div style={grid3}>
-            <Field label="Site"><select className="admin-input" style={inputStyle} required value={site} onChange={(e) => setSite(e.target.value)}><option value="">Pilih…</option>{SITES.map((s) => <option key={s}>{s}</option>)}</select></Field>
+            <Field label="Site"><select className="admin-input" style={inputStyle} required value={site} onChange={(e) => setSite(e.target.value)}><option value="">Pilihâ€¦</option>{SITES.map((s) => <option key={s}>{s}</option>)}</select></Field>
             <Field label="Nama Area"><input className="admin-input" style={inputStyle} required value={nama} onChange={(e) => setNama(e.target.value)} placeholder="mis. Workshop, Crusher, Genset" /></Field>
             <Field label="Sumber Bising"><input className="admin-input" style={inputStyle} placeholder="mis. Genset 500 kVA, kompresor" value={sumber} onChange={(e) => setSumber(e.target.value)} /></Field>
           </div>

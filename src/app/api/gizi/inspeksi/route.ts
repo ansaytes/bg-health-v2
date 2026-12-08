@@ -41,9 +41,15 @@ export async function GET(req: NextRequest) {
   const site = caller.role === 'pic' ? caller.site! : siteParam || null;
   const id = req.nextUrl.searchParams.get('id')?.trim();
   const baseCols = 'id,site,tanggal,inspektur,vendor,nama_kantin,jumlah_porsi,jumlah_penjamah,jumlah_buku_sehat,no_slhs,tgl_kadaluwarsa_slhs,kalori_sarapan,kalori_siang,kalori_malam,extra_fooding,ringkasan,catatan,created_at';
+  // Kolom audit (mungkin belum dimigrasi) — dibaca terpisah agar riwayat tetap
+  // terbaca walau migrasi belum dijalankan.
+  const colsAudit = 'temuan,jumlah_porsi_aktual,konsumsi_aktual_kkal,catatan_konsumsi';
 
   if (id) {
-    const { data, error } = await client.from('gizi_inspeksi_jasaboga').select(`${baseCols},jawaban`).eq('id', id).maybeSingle();
+    let { data, error } = await client.from('gizi_inspeksi_jasaboga').select(`${baseCols},jawaban,${colsAudit}`).eq('id', id).maybeSingle();
+    if (error && /column|PGRST204|42703/i.test(error.message)) {
+      ({ data, error } = await client.from('gizi_inspeksi_jasaboga').select(`${baseCols},jawaban`).eq('id', id).maybeSingle());
+    }
     if (error) {
       if (/does not exist|PGRST205|42P01/i.test(error.message)) {
         return NextResponse.json({ success: true, tabelSiap: false, inspeksi: null });
@@ -67,9 +73,12 @@ export async function GET(req: NextRequest) {
     return q;
   };
 
-  let { data, error } = await buildQuery(`${baseCols},jawaban`);
+  let { data, error } = await buildQuery(`${baseCols},jawaban,${colsAudit}`);
 
-  // Fallback: bila kolom `jawaban` belum dimigrasi di Supabase.
+  // Fallback bertahap: kolom audit → kolom `jawaban` → kolom dasar.
+  if (error && /column|PGRST204|42703/i.test(error.message)) {
+    ({ data, error } = await buildQuery(`${baseCols},jawaban`));
+  }
   if (error && /jawaban|PGRST204|42703/i.test(error.message)) {
     ({ data, error } = await buildQuery(baseCols));
   }
@@ -111,6 +120,9 @@ export async function POST(req: NextRequest) {
     kalori_siang?: number;
     kalori_malam?: number;
     extra_fooding?: string;
+    jumlah_porsi_aktual?: number;
+    konsumsi_aktual_kkal?: number;
+    catatan_konsumsi?: string;
     jawaban?: Record<string, 'sesuai' | 'tidak_sesuai' | 'tidak_berlaku'>;
     catatan?: string;
   };
@@ -137,6 +149,24 @@ export async function POST(req: NextRequest) {
   const inspektur = body.inspektur?.trim() || '—';
   const ringkasan = hitungSkorInspeksiGizi(jawaban);
 
+  // Temuan per item yang disimpan bersama sesi: sumber tunggal untuk PICA dan
+  // bukti audit. Tanpa ini, kepatuhan hanya berupa persen tanpa jejak pasal.
+  const temuan = CHECKLIST_GIZI
+    .filter((it) => jawaban[it.id] === 'tidak_sesuai')
+    .map((it) => ({
+      key: it.id,
+      label: it.judul,
+      kategori: it.kategori,
+      keterangan: it.keterangan,
+      bobot: it.bobot,
+    }));
+
+  // Kecukupan kalori aktual dihitung bila konsumsi diukur; bila tidak, null.
+  const kaloriMenu = (Number(body.kalori_sarapan) || 0)
+    + (Number(body.kalori_siang) || 0)
+    + (Number(body.kalori_malam) || 0);
+  const konsumsi = Number(body.konsumsi_aktual_kkal) || null;
+
   const client = adminClient();
   const baseRecord: Record<string, unknown> = {
     site,
@@ -154,16 +184,39 @@ export async function POST(req: NextRequest) {
     kalori_malam: Number(body.kalori_malam) || 0,
     extra_fooding: body.extra_fooding || 'Tersedia',
     jawaban,
+    temuan,
+    jumlah_porsi_aktual: Number(body.jumlah_porsi_aktual) || null,
+    konsumsi_aktual_kkal: konsumsi,
+    // Catatan kecukupan disimpan apa adanya: angka menu ≠ angka konsumsi.
+    catatan_konsumsi: body.catatan_konsumsi?.trim()
+      || (konsumsi === null
+        ? null
+        : `Konsumsi aktual ${konsumsi} kkal vs menu ${kaloriMenu} kkal (${kaloriMenu > 0 ? Math.round((konsumsi / kaloriMenu) * 100) : 0}%).`),
     ringkasan,
     catatan: body.catatan?.trim() || '',
     created_by: caller.userId,
   };
 
-  const { data, error } = await client
+  let { data, error } = await client
     .from('gizi_inspeksi_jasaboga')
     .insert([baseRecord])
     .select('id,site,tanggal,created_at')
     .maybeSingle();
+
+  // Fallback: kolom baru (temuan/konsumsi aktual) belum dimigrasi → simpan inti
+  // agar inspeksi tetap tercatat.
+  if (error && /column|PGRST204|42703/i.test(error.message)) {
+    const inti = { ...baseRecord };
+    delete inti.temuan;
+    delete inti.jumlah_porsi_aktual;
+    delete inti.konsumsi_aktual_kkal;
+    delete inti.catatan_konsumsi;
+    ({ data, error } = await client
+      .from('gizi_inspeksi_jasaboga')
+      .insert([inti])
+      .select('id,site,tanggal,created_at')
+      .maybeSingle());
+  }
 
   if (error) {
     if (/does not exist|PGRST205|42P01/i.test(error.message)) {
@@ -183,5 +236,6 @@ export async function POST(req: NextRequest) {
     tabelSiap: true,
     id: data?.id,
     ringkasan,
+    temuan,
   });
 }

@@ -35,6 +35,8 @@ const InspeksiPencahayaan = lazy(() => import('@/components/administrator/Inspek
 const InspeksiPencahayaanTable = lazy(() => import('@/components/administrator/InspeksiPencahayaanTable'));
 const InspeksiUdaraDebu = lazy(() => import('@/components/administrator/InspeksiUdaraDebu'));
 const InspeksiUdaraDebuTable = lazy(() => import('@/components/administrator/InspeksiUdaraDebuTable'));
+const InspeksiHigieneFisika = lazy(() => import('@/components/administrator/InspeksiHigieneFisika'));
+const InspeksiHigieneFisikaTable = lazy(() => import('@/components/administrator/InspeksiHigieneFisikaTable'));
 const GiziKerjaForm = lazy(() => import('@/components/administrator/GiziKerjaForm'));
 const GiziKerjaTable = lazy(() => import('@/components/administrator/GiziKerjaTable'));
 const GiziKerjaDashboard = lazy(() => import('@/components/dashboard/GiziKerjaDashboard'));
@@ -56,6 +58,10 @@ const HigieneIndustriTabs = lazy(() => import('@/components/dashboard/HigieneInd
 const LayananKuratifTabs = lazy(() => import('@/components/dashboard/LayananKuratifTabs'));
 const ProKawanDashboard = lazy(() => import('@/components/dashboard/ProKawanDashboard'));
 const ProgramInspeksiTabs = lazy(() => import('@/components/dashboard/ProgramInspeksiTabs'));
+const MedevacDashboard = lazy(() => import('@/components/dashboard/MedevacDashboard'));
+const MedevacAdminTab = lazy(() => import('@/components/administrator/MedevacAdminTab'));
+const FitToWorkDashboard = lazy(() => import('@/components/dashboard/FitToWorkDashboard'));
+const FitToWorkPage = lazy(() => import('@/components/administrator/FitToWorkPage'));
 const ErgoApproval = lazy(() => import('@/components/dashboard/ErgoApproval'));
 const InspeksiApproval = lazy(() => import('@/components/dashboard/InspeksiApproval'));
 const HcInputPage = lazy(() => import('@/components/administrator/HcInputPage'));
@@ -107,8 +113,8 @@ function AdminLayananKuratif() {
  * Administrator → Higiene Industri: input Hearing Conservation dan Ergonomi
  * dalam satu menu bertab (sama seperti sisi dashboard).
  */
-function AdminHigieneIndustri() {
-  const [tab, setTab] = useState<'hearing' | 'ergonomi' | 'sanitasi' | 'cahaya' | 'udara'>('hearing');
+function AdminHigieneIndustri({ initialTab = 'hearing' }: { initialTab?: 'hearing' | 'ergonomi' | 'sanitasi' | 'cahaya' | 'udara' | 'isbb' | 'getaran' | 'kimia' }) {
+  const [tab, setTab] = useState<'hearing' | 'ergonomi' | 'sanitasi' | 'cahaya' | 'udara' | 'isbb' | 'getaran' | 'kimia'>(initialTab);
   return (
     <div className="tab-module-container">
       <CenteredTabs
@@ -119,6 +125,11 @@ function AdminHigieneIndustri() {
           { key: 'sanitasi', label: 'Higiene & Sanitasi' },
           { key: 'cahaya', label: 'Pencahayaan' },
           { key: 'udara', label: 'Kualitas Udara & Debu' },
+          // Faktor fisika & kimia — DIPISAH karena alat, ambang, dan
+          // rekomendasi pengendaliannya berbeda (Permenaker 5/2018 Lamp. I & II).
+          { key: 'isbb', label: 'ISBB / WBGT' },
+          { key: 'getaran', label: 'Getaran' },
+          { key: 'kimia', label: 'Bahan Kimia' },
         ]}
         active={tab}
         onChange={setTab}
@@ -146,6 +157,14 @@ function AdminHigieneIndustri() {
             tableContents={[<InspeksiUdaraDebuTable key="udara-table" />]}
             hasTable
             stepLabels={['Input Kualitas Udara', 'Daftar Pemantauan']}
+          />
+        ) : (tab === 'isbb' || tab === 'getaran' || tab === 'kimia') ? (
+          <AdminTogglePanel
+            key={`fisika-${tab}`}
+            formContent={<InspeksiHigieneFisika key={`form-${tab}`} jenisAwal={tab === 'isbb' ? 'ISBB' : tab === 'getaran' ? 'GETARAN' : 'KIMIA'} />}
+            tableContents={[<InspeksiHigieneFisikaTable key={`${tab}-table`} />]}
+            hasTable
+            stepLabels={['Input Pengukuran', 'Riwayat Pengukuran']}
           />
         ) : tab === 'hearing' ? (
           <AdminTogglePanel
@@ -364,8 +383,10 @@ const DASH_SIDEBAR: SidebarItem[] = [
   // kelengkapan, kelayakan, item rusak/belum tersedia). Keduanya mengukur hal
   // berbeda sehingga tidak boleh saling menggantikan.
   { key: 'inspeksi-dashboard', label: 'Program Inspeksi', icon: <IconSarana /> },
+  { key: 'medevac-dashboard', label: 'MEDEVAC', icon: <IconMedevac /> },
   { key: 'higiene-industri', label: 'Higiene Industri', icon: <IconHigiene /> },
   { key: 'gizi-kerja-dashboard', label: 'Gizi Kerja', icon: <IconGizi /> },
+  { key: 'fit-to-work-dashboard', label: 'Fit-to-Work', icon: <IconChecklist /> },
   { key: 'mental-health-dashboard', label: 'Kesehatan Mental', icon: <IconBrain /> },
 ];
 
@@ -482,6 +503,20 @@ function IconSarana() {
   );
 }
 
+/** MEDEVAC — ambulans / evakuasi medis darurat. */
+function IconMedevac() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 10H6" />
+      <path d="M8 8v4" />
+      <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
+      <path d="M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.29-.7l-3.4-3.4A1 1 0 0 0 17.6 9H14" />
+      <circle cx="7" cy="18" r="2" />
+      <circle cx="17" cy="18" r="2" />
+    </svg>
+  );
+}
+
 const ADMIN_SIDEBAR: SidebarItem[] = [
   // Kunjungan Berobat + Inventory digabung menjadi satu menu "Layanan Kuratif"
   // (tab di dalamnya), konsisten dengan sisi dashboard.
@@ -502,6 +537,7 @@ const ADMIN_SIDEBAR: SidebarItem[] = [
   // Sarana & Prasarana = seluruh inspeksi digital & kelayakan aset kesehatan kerja:
   // Sarana Klinik, Kotak P3K, Ambulans, Sarana Ergonomi, Register PICA, dan Jadwal Realisasi.
   { key: 'sarana-klinik', label: 'Sarana & Prasarana', icon: <IconSarana /> },
+  { key: 'medevac-admin', label: 'MEDEVAC', icon: <IconMedevac /> },
   // Kelola Pengguna kini jadi tab di menu Pengaturan. Halaman Pengaturan bisa dibuka
   // oleh semua role admin; penguncian ke superuser dilakukan di dalam AppSettingsPage
   // (tab Kelola Pengguna non-superuser hanya melihat akunnya sendiri + ubah password).
@@ -510,6 +546,7 @@ const ADMIN_SIDEBAR: SidebarItem[] = [
 const DATA_ENTRY_SIDEBAR: SidebarItem[] = [
   { key: 'surat-pengantar', label: 'Surat Pengantar MCU', icon: <IconChecklist /> },
   { key: 'input-jadwal-mcu', label: 'Input Jadwal MCU', icon: <IconChecklist /> },
+  { key: 'fit-to-work', label: 'Fit-to-Work (FTW)', icon: <IconChecklist /> },
   { key: 'gangguan-tidur', label: 'Gangguan Tidur', icon: <IconTidur /> },
   { key: 'kesehatan-mental', label: 'Kesehatan Mental', icon: <IconBrain /> },
   { key: 'psikologi-lingkungan', label: 'Psikologi Lingkungan Kerja', icon: <IconPsikologiLingkungan /> },
@@ -526,6 +563,9 @@ function HomeContent() {
 
 function DataEntryContent() {
   const activeDataEntrySidebar = useMCUStore((s) => s.activeDataEntrySidebar);
+  if (activeDataEntrySidebar === 'fit-to-work') {
+    return <div className="admin-form-container"><FitToWorkPage /></div>;
+  }
   if (activeDataEntrySidebar === 'gangguan-tidur') {
     return <div className="admin-form-container"><GangguanTidurPage /></div>;
   }
@@ -576,7 +616,7 @@ function PageFallback() {
       <div className="bm-loading is-card" role="status" aria-live="polite" aria-label="Memuat halaman">
         <div className="bm-loading-spinner">
           <div className="bm-loading-ring" aria-hidden="true" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          { }
           <img src="/BM.png" alt="" width={48} height={48} className="bm-loading-logo" aria-hidden="true" />
         </div>
         <p className="bm-loading-label">Memuat halaman…</p>
@@ -648,8 +688,17 @@ function DashContent() {
     // tidak rusak; sekarang SPIP tampil sebagai tab "Kondisi Aset".
     case 'spip': return <ProgramInspeksiTabs initialTab="kondisi-aset" />;
     case 'inspeksi-dashboard': return <ProgramInspeksiTabs />;
+    case 'medevac-dashboard': return <MedevacDashboard />;
     case 'higiene-industri': return <HigieneIndustriTabs />;
+    // ISBB, Getaran, dan Bahan Kimia sudah tampil sebagai tab di dashboard
+    // Higiene Industri. Rute di bawah hanya deep-link langsung ke tab terkait
+    // (pola yang sama dengan hearing/ergonomi/sanitasi), bukan menu baru,
+    // supaya navigasi tidak menduplikasi tab yang sudah ada.
+    case 'isbb-dashboard': return <HigieneIndustriTabs initialTab="isbb" />;
+    case 'getaran-dashboard': return <HigieneIndustriTabs initialTab="getaran" />;
+    case 'kimia-dashboard': return <HigieneIndustriTabs initialTab="kimia" />;
     case 'gizi-kerja-dashboard': return <GiziKerjaDashboard />;
+    case 'fit-to-work-dashboard': return <FitToWorkDashboard />;
     case 'hearing-dashboard': return <HigieneIndustriTabs initialTab="hearing" />;
     case 'ergonomi-dashboard': return <HigieneIndustriTabs initialTab="ergonomi" />;
     case 'sanitasi-dashboard': return <HigieneIndustriTabs initialTab="sanitasi" />;
@@ -660,7 +709,7 @@ function DashContent() {
   }
 }
 
-/*   Admin Toggle Panel — form/table switcher with smart rotating arrow */
+/* Admin Toggle Panel: halaman bertumpuk dengan pager navigasi di tepi kanan. */
 
 /**
  * Review MCU — input hasil pemeriksaan.
@@ -689,7 +738,7 @@ function AdminTogglePanel({ formContent, tableContents, hasTable, stepLabels }: 
   stepLabels?: string[];
 }) {
   const [step, setStepState] = useState(0);
-  const [rotation, setRotation] = useState(0);
+  const [arah, setArah] = useState(1);
   const mcuFocusRequest = useMCUStore(s => s.mcuFocusRequest);
 
   // Klik notifikasi MCU membawa target baris ke tabel "DATABASE". Tanpa ini,
@@ -698,13 +747,14 @@ function AdminTogglePanel({ formContent, tableContents, hasTable, stepLabels }: 
   //
   // Diturunkan (derived) saat render, bukan lewat effect + setState: effect
   // akan merender form lebih dulu baru berpindah panel, dan permintaan baru
-  // langsung menimpa langkah yang sedang dilihat tanpa kedip.
-  const adaTargetBaris = !!mcuFocusRequest?.nikKaryawan || !!mcuFocusRequest?.nama;
+  // langsung menimpa halaman yang sedang dilihat tanpa kedip.
+  const isMcuNotif = !mcuFocusRequest?.sumber || ['mcu-expired', 'mcu-akan-expired'].includes(mcuFocusRequest.sumber);
+  const adaTargetBaris = isMcuNotif && (!!mcuFocusRequest?.nikKaryawan || !!mcuFocusRequest?.nama);
   const [targetTerakhir, setTargetTerakhir] = useState<number | null>(null);
   if (hasTable && adaTargetBaris && targetTerakhir !== mcuFocusRequest!.requestId) {
     setTargetTerakhir(mcuFocusRequest!.requestId);
     setStepState(1);
-    setRotation(r => (r % 360 === 180 ? r : 180));
+    setArah(1);
   }
 
   if (!hasTable) {
@@ -712,24 +762,35 @@ function AdminTogglePanel({ formContent, tableContents, hasTable, stepLabels }: 
   }
 
   const panels = [formContent, ...tableContents];
-  const idx = step % panels.length;
-  const isForm = idx === 0;
-  const nextIdx = (step + 1) % panels.length;
+  const total = panels.length;
+  const idx = ((step % total) + total) % total;
 
-  const handleClick = () => {
-    setRotation(r => r + 180);
-    setStepState(s => s + 1);
+  const labelHalaman = (i: number) => stepLabels?.[i] ?? `Halaman ${i + 1}`;
+
+  // Satu panah, dua posisi. Di halaman form panah menghadap kanan; di halaman
+  // tabel panah menghadap kiri. Varian dipilih dari `arah` sehingga menuju
+  // tabel selalu berputar searah jarum jam (0 -> 180) dan kembali ke form
+  // selalu berlawanan jarum jam (180 -> 0). Tanpa varian, framer-motion boleh
+  // memilih arah putaran terpendek dan animasinya terlihat salah arah.
+  // `key` SVG mengikuti halaman sehingga animasi berjalan dari awal setiap
+  // perpindahan, termasuk lompatan dari notifikasi MCU.
+  const putaran = arah > 0
+    ? { initial: { rotate: 0 }, animate: { rotate: 180 } }
+    : { initial: { rotate: 180 }, animate: { rotate: 0 } };
+  const geser = (delta: 1 | -1) => {
+    setArah(delta);
+    setStepState((s) => s + delta);
   };
 
   return (
     <div className="admin-toggle-container">
       <div className="admin-toggle-viewport">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false} custom={arah}>
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: isForm ? -40 : 40 }}
+            initial={{ opacity: 0, x: arah > 0 ? 40 : -40 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: isForm ? -40 : 40 }}
+            exit={{ opacity: 0, x: arah > 0 ? -40 : 40 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             className="admin-toggle-motion"
           >
@@ -737,19 +798,25 @@ function AdminTogglePanel({ formContent, tableContents, hasTable, stepLabels }: 
           </motion.div>
         </AnimatePresence>
       </div>
+
       <button
+        type="button"
         className="admin-toggle-arrow"
-        onClick={handleClick}
-        title={stepLabels ? `Lihat ${stepLabels[nextIdx]}` : 'Lihat Data'}
+        onClick={() => geser(idx === 0 ? 1 : -1)}
+        title={idx === 0 ? `Lihat ${labelHalaman(1)}` : `Kembali ke ${labelHalaman(0)}`}
+        aria-label={idx === 0 ? `Lihat ${labelHalaman(1)}` : `Kembali ke ${labelHalaman(0)}`}
       >
         <motion.svg
+          key={`${idx}-${arah}`}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-          animate={{ rotate: rotation }}
+          aria-hidden="true"
+          initial={putaran.initial}
+          animate={putaran.animate}
           transition={{ duration: 0.3, ease: 'easeInOut' }}
         >
           <polyline points="9 6 15 12 9 18" />
@@ -761,6 +828,7 @@ function AdminTogglePanel({ formContent, tableContents, hasTable, stepLabels }: 
 
 function AdminContent() {
   const activeAdminSidebar = useMCUStore((s) => s.activeAdminSidebar);
+  const setActiveAdminSidebar = useMCUStore((s) => s.setActiveAdminSidebar);
   const { role, isAdmin, isSuperuser } = useAuth();
 
   if (!['administrator', 'superuser'].includes(role || '')) {
@@ -805,6 +873,10 @@ function AdminContent() {
 
   if (activeAdminSidebar === 'sarana-klinik') {
     return <SaranaKlinikWithChecklist initialTab="sarana-klinik" />;
+  }
+
+  if (activeAdminSidebar === 'medevac-admin') {
+    return <MedevacAdminTab onBukaPica={() => setActiveAdminSidebar('pica')} />;
   }
 
   if (activeAdminSidebar === 'program-inspeksi') {
@@ -1444,6 +1516,10 @@ export default function Home() {
   }, [role, setActiveHomeSidebar, setActiveDashSidebar, setActiveDataEntrySidebar, setActiveAdminSidebar]);
 
   useEffect(() => {
+    if (useMCUStore.getState().skipSidebarReset) {
+      useMCUStore.setState({ skipSidebarReset: false });
+      return;
+    }
     resetSidebar(activePage);
   }, [activePage, resetSidebar]);
 
@@ -1542,14 +1618,14 @@ export default function Home() {
       <aside className={"sidebar" + (mobileOpen ? ' open' : '')}>
         <div className="sidebar-head">
           <div className="sidebar-logo-wrap">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            { }
             <img src={logoPerusahaan} alt="Logo Perusahaan" width={160} height={44} className="sidebar-logo-img" />
           </div>
         </div>
 
         {/* Bus image - full width, reduced height, 85% opacity */}
         <div style={{ padding: '0 12px', flexShrink: 0 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          { }
           <img src={logoBus} alt="Armada Bus Bagong" width={216} height={80} style={{ width: '100%', height: 80, objectFit: 'cover', objectPosition: 'center', opacity: 0.85, borderRadius: 6, display: 'block' }} />
         </div>
 
@@ -1571,7 +1647,7 @@ export default function Home() {
 
         {/* Slogan / Tuwuh image : above login */}
         <div className="sidebar-tuwuh-wrap">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          { }
           <img src={logoTuwuh} alt="Logo Tuwuh" width={120} height={40} className="sidebar-tuwuh-img" />
         </div>
 
@@ -1628,7 +1704,7 @@ export default function Home() {
               </nav>
             )}
             <div className="header-right">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              { }
               <img src={logoBestK3} alt="BestK3" width={75} height={28} className="header-right-logo" />
               {isLoggedIn && (
                 <NotificationBell

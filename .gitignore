@@ -62,6 +62,9 @@ server.log
 # skills directory
 /skills/
 
+# Database
+/Database/
+
 # AI agent working directories (investigation reports, task files)
 /.agents/
 

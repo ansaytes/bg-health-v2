@@ -7,7 +7,7 @@ import type { ChartData, ChartOptions } from 'chart.js';
 import { ChartJS } from '@/lib/chart-register';
 import { AlertTriangle, Clock, AlertCircle, RefreshCw, ShieldAlert, Boxes } from 'lucide-react';
 import { fetchDashboardData } from '@/lib/dashboard-data';
-import { STANDAR_ANIMASI_BAR, STANDAR_ANIMASI_DONUT, animasiUlang, useAnimationReady } from '@/lib/chart-standard';
+import { STANDAR_ANIMASI_BAR, STANDAR_ANIMASI_DONUT, animasiUlang, standarLegendLabels, useAnimationReady } from '@/lib/chart-standard';
 
 interface InventoryItem {
   id: string;
@@ -277,7 +277,7 @@ export default function InventoryDashboard() {
           legend: {
             display: true,
             position: 'right',
-            labels: { color: textColor, font: { size: 10, weight: 'bold', family: fontFamily }, boxWidth: 12, usePointStyle: true },
+            labels: standarLegendLabels(textColor, fontFamily),
           },
           tooltip: {
             callbacks: {
@@ -558,7 +558,7 @@ export default function InventoryDashboard() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -36 }}
             transition={{ duration: 0.22, ease: 'easeOut' }}
-            style={{ position: 'absolute', inset: 0, overflow: 'hidden', paddingRight: 28, display: 'flex', flexDirection: 'column', background: 'var(--background)' }}
+            style={{ position: 'absolute', inset: 0, overflow: 'hidden', padding: '12px 28px 14px 16px', display: 'flex', flexDirection: 'column', background: 'var(--background)' }}
             onAnimationComplete={() => setChartRenderKey(prev => prev + 1)}
           >
               {/* Header Bar */}

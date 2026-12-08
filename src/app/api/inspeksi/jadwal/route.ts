@@ -30,7 +30,7 @@ const ROLES = ['superuser', 'administrator', 'manager', 'pic'];
 const ROLES_TULIS = ['superuser', 'administrator', 'manager', 'pic'];
 
 const TABEL_SIAP_PESAN =
-  'Tabel program inspeksi belum dibuat. Jalankan Database/Schema.sql di SQL Editor Supabase.';
+  'Tabel program inspeksi belum tersedia di database.';
 
 /** Katalog objek yang bisa dijadwalkan, per jenis inspeksi. */
 const SUMBER_OBJEK: Record<JenisInspeksi, { tabel: string; kolom: string[]; jenisKolom?: string } | null> = {
@@ -40,6 +40,7 @@ const SUMBER_OBJEK: Record<JenisInspeksi, { tabel: string; kolom: string[]; jeni
   ambulans: { tabel: 'ambulans_katalog', kolom: ['id', 'nama'] },
   ergonomi: { tabel: 'ergonomi_sarana_katalog', kolom: ['id', 'nama'] },
   kalibrasi: { tabel: 'sarana_katalog', kolom: ['id', 'nama'], jenisKolom: 'perlu_kalibrasi' },
+  gizi_kerja: null, // objek gizi = kantin/vendor, diisi manual
 };
 
 function sitePIC(caller: { role?: string | null; site?: string | null }) {
@@ -191,7 +192,26 @@ export async function POST(req: NextRequest) {
         } else if (jenis === 'ergonomi') {
           objek = [{ id: 'ergonomi', nama: 'Inspeksi Sarana Ergonomi Kerja' }];
         } else if (jenis === 'sanitasi') {
-          objek = [{ id: 'sanitasi', nama: 'Inspeksi Higiene & Sanitasi (Kantin & Mess)' }];
+          // Higiene & Sanitasi mencakup fasilitas (bukan kantin). Gizi kerja
+          // dipisah agar penanggung jawab temuan tidak tercampur.
+          objek = [{ id: 'sanitasi', nama: 'Inspeksi Higiene & Sanitasi Fasilitas' }];
+        } else if (jenis === 'gizi_kerja') {
+          // Objek gizi = kantin/vendor yang terdaftar pada inspeksi jasaboga.
+          const { data: giziRows } = await client
+            .from('gizi_inspeksi_jasaboga')
+            .select('vendor,nama_kantin')
+            .eq('site', siteTarget)
+            .order('tanggal', { ascending: false })
+            .limit(200);
+          const kantinSet = new Set<string>();
+          for (const g of giziRows ?? []) {
+            const label = [String(g.vendor ?? '').trim(), String(g.nama_kantin ?? '').trim()]
+              .filter(Boolean).join(' / ');
+            if (label) kantinSet.add(label);
+          }
+          objek = kantinSet.size > 0
+            ? [...kantinSet].map(k => ({ id: `gizi:${k}`, nama: `Inspeksi Jasaboga - ${k}` }))
+            : [{ id: 'gizi', nama: 'Inspeksi Jasaboga & Gizi Kerja' }];
         } else if (jenis === 'kalibrasi') {
           // Hanya alat medis utama yang wajib dikalibrasi berkala (tahunan)
           const { data: kalibrasiItems } = await client

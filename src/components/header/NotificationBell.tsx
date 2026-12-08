@@ -19,30 +19,26 @@ import { usePopup, Popup } from '@/lib/popup';
  * Sekarang state store diubah langsung, sehingga halaman tujuan terbuka tanpa
  * reload. `bukaMenu` menutup sidebar mobile.
  */
-function navigasiKe(tautan: string, tutupSidebar: () => void): void {
+function navigasiKe(tautan: string, fallbackTautan: string, tutupSidebar: () => void): void {
   try {
-    const query = tautan.includes('?') ? tautan.slice(tautan.indexOf('?') + 1) : '';
+    const targetUrl = tautan && tautan.includes('page=') ? tautan : fallbackTautan;
+    const query = targetUrl.includes('?') ? targetUrl.slice(targetUrl.indexOf('?') + 1) : '';
     const params = new URLSearchParams(query);
     const page = params.get('page') as 'home' | 'dashboard' | 'data-entry' | 'administrator' | null;
     const menu = params.get('menu');
 
     const store = useMCUStore.getState();
-    if (!page) {
+    if (!page || !['home', 'dashboard', 'data-entry', 'administrator'].includes(page)) {
       store.setActivePage('home');
+      tutupSidebar();
       return;
     }
 
-    store.setActivePage(page);
-    if (menu) {
-      if (page === 'administrator') store.setActiveAdminSidebar(menu as never);
-      else if (page === 'dashboard') store.setActiveDashSidebar(menu as never);
-      else if (page === 'data-entry') store.setActiveDataEntrySidebar(menu as never);
-      else if (page === 'home') store.setActiveHomeSidebar(menu as never);
-    }
+    store.navigateTo(page, menu);
     tutupSidebar();
   } catch {
     // Bila store tidak tersedia (mis. SSR), jatuh ke perilaku lama.
-    window.location.href = tautan;
+    window.location.href = tautan || fallbackTautan;
   }
 }
 
@@ -131,13 +127,19 @@ export default function NotificationBell({ isSuperuser, canMedic = false }: {
     setOpen(false);
     const nik = n.fokusBaris?.nikKaryawan || '';
     const nama = n.fokusBaris?.nama || n.subjek || '';
-    useMCUStore.getState().requestMcuFocus({
-      nikKaryawan: nik,
-      nama: nama || null,
-      tglMCU: n.fokusBaris?.tglMCU ?? null,
-      sumber: n.jenis,
-    });
-    navigasiKe(n.tautan, bukaMenu);
+    const store = useMCUStore.getState();
+    if (nik || nama) {
+      store.requestMcuFocus({
+        nikKaryawan: nik,
+        nama: nama || null,
+        tglMCU: n.fokusBaris?.tglMCU ?? null,
+        sumber: n.jenis,
+      });
+    } else {
+      store.clearMcuFocus();
+    }
+    const fallback = JENIS_META[n.jenis]?.tautanDefault ?? '/?page=home';
+    navigasiKe(n.tautan, fallback, bukaMenu);
     if (n.fokusBaris) void fetchMedic(true);
   };
 

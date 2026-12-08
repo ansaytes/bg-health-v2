@@ -578,7 +578,6 @@ export default function RecordMCUTableModern() {
             onChange={(k) => setActiveTab(k as 'monitor' | 'record')}
             ariaLabel="Tab Database MCU"
             compact
-            align="left"
           />
         </div>
 

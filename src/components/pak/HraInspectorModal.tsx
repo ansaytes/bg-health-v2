@@ -97,7 +97,7 @@ export default function HraInspectorModal({
 
         // Bila pencarian spesifik jabatan kosong, fallback ke departemen
         if (hzList.length === 0 && dept) {
-          authFetch<{ success: boolean; data?: HraHazardEntry[] }>(
+          void authFetch<{ success: boolean; data?: HraHazardEntry[] }>(
             `/api/hra?dept=${encodeURIComponent(dept)}`
           ).then((fallback) => {
             if (isMounted && fallback?.data) setHazards(fallback.data);
@@ -423,18 +423,19 @@ export function HraLiveJabatanPreview({
 }) {
   const [hazards, setHazards] = useState<HraHazardEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const bersih = (jabatan || '').trim();
 
+  // `setLoading(true)` dipindahkan ke dalam timer (bukan sinkron di badan
+  // effect) agar tidak memicu render berantai; state kosong ditangani saat
+  // render lewat `bersih`.
   useEffect(() => {
-    const q = (jabatan || '').trim();
-    if (!q) {
-      setHazards([]);
-      return;
-    }
+    const q = bersih;
+    if (!q) return;
 
     let active = true;
-    setLoading(true);
 
     const timer = setTimeout(() => {
+      setLoading(true);
       authFetch<{ success: boolean; data?: HraHazardEntry[] }>(
         `/api/hra?search=${encodeURIComponent(q)}`
       )
@@ -462,9 +463,10 @@ export function HraLiveJabatanPreview({
       active = false;
       clearTimeout(timer);
     };
-  }, [jabatan, department]);
+  }, [bersih, department]);
 
-  if (!jabatan || (!loading && hazards.length === 0)) return null;
+  if (!bersih) return null;
+  if (!loading && hazards.length === 0) return null;
 
   return (
     <div className="p-2.5 rounded-lg border border-[#ff5e00]/30 bg-[#ff5e00]/5 text-xs space-y-1.5 my-1">

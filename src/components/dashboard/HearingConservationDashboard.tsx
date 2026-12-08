@@ -15,7 +15,7 @@ import { authFetch } from '@/lib/api-client';
 import { ZONA_COLOR } from '@/lib/hc-ergo';
 import { useSites } from '@/lib/site-list';
 import { useSiteLock } from '@/lib/auth-context';
-import { BAR_LAYOUT, STANDAR_ANIMASI_BAR, gradientBatangArray, skalaBar, useAnimationReady } from '@/lib/chart-standard';
+import { BAR_LAYOUT, STANDAR_ANIMASI_BAR, gradientBatangArray, skalaBar, standarLegendLabels, useAnimationReady } from '@/lib/chart-standard';
 import PageLoading from '@/components/ui/page-loading';
 import { MCUChart, MCUChartCard, MCURefreshButton } from '@/components/dashboard/MCUDashboardShared';
 
@@ -120,7 +120,7 @@ export default function HearingConservationDashboard() {
           legend: {
             display: true,
             position: 'bottom',
-            labels: { color: text, font: { size: 10, weight: 'bold', family: FONT }, boxWidth: 12, usePointStyle: true },
+            labels: standarLegendLabels(text, FONT),
           },
           datalabels: {
             color: '#FFFFFF',
@@ -282,7 +282,7 @@ export default function HearingConservationDashboard() {
           {katTotal > 0 ? (
             <MCUChart
               type="doughnut"
-              labels={['Kat. A (>85 dBA)', 'Kat. B (82–85 dBA)', 'Kat. C (<82 dBA)']}
+              labels={['A (>85 dBA)', 'B (82–85 dBA)', 'C (<82 dBA)']}
               values={[katA, katB, katC]}
               colors={['#E63946', '#F5C518', '#00B894']}
               centerText={String(katTotal)}
