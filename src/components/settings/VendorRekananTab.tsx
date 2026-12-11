@@ -494,21 +494,21 @@ export default function VendorRekananTab() {
             Gunakan format & alur Paket (non-dokter-rujukan) saat kategori Follow Up
           </label>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setShowFaskesForm(false)} className="min-h-[44px]">
+            <Button type="button" variant="outline" onClick={() => setShowFaskesForm(false)} className="h-9 rounded-lg px-4 text-xs font-semibold">
               Batal
             </Button>
-            <Button type="button" onClick={saveFaskes} disabled={saving} className="min-h-[44px]">
+            <Button type="button" onClick={saveFaskes} disabled={saving} className="h-9 rounded-lg px-4 text-xs font-semibold">
               {saving ? 'Menyimpan...' : 'Simpan Vendor'}
             </Button>
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
         {/* Daftar Vendor */}
-        <div className="space-y-2 lg:col-span-5">
+        <div className="flex flex-col space-y-2 lg:col-span-5">
           {filteredFaskes.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-6 text-center text-xs text-muted-foreground">
+            <div className="flex h-full min-h-[120px] items-center justify-center rounded-xl border border-border bg-card p-6 text-center text-xs text-muted-foreground">
               Belum ada vendor rekanan yang sesuai.
             </div>
           ) : (
@@ -582,13 +582,13 @@ export default function VendorRekananTab() {
         </div>
 
         {/* Paket MoU milik Vendor terpilih */}
-        <div className="lg:col-span-7">
+        <div className="flex flex-col lg:col-span-7">
           {!activeFaskes ? (
-            <div className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground">
+            <div className="flex h-full min-h-[120px] items-center justify-center rounded-xl border border-border bg-card p-6 text-center text-xs text-muted-foreground">
               Pilih vendor di sebelah kiri untuk mengelola paket MoU-nya.
             </div>
           ) : (
-            <div className="rounded-xl border border-border bg-card p-4 space-y-4">
+            <div className="h-full rounded-xl border border-border bg-card p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-foreground">
@@ -604,14 +604,14 @@ export default function VendorRekananTab() {
                       type="button"
                       variant="outline"
                       onClick={() => toggleFaskesAktif(activeFaskes)}
-                      className="min-h-[40px] text-xs"
+                      className="h-9 rounded-lg px-3 text-xs font-semibold"
                     >
                       {activeFaskes.aktif ? 'Nonaktifkan Vendor' : 'Aktifkan Vendor'}
                     </Button>
                   )}
                   {canEdit && (
-                    <Button type="button" onClick={() => openNewPaket()} className="min-h-[40px] text-xs">
-                      <Plus className="mr-1.5 size-4" aria-hidden="true" />
+                    <Button type="button" onClick={() => openNewPaket()} className="h-9 rounded-lg px-3.5 text-xs font-semibold">
+                      <Plus className="mr-1.5 size-3.5" aria-hidden="true" />
                       Tambah Paket
                     </Button>
                   )}
